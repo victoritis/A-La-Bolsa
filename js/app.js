@@ -44,8 +44,10 @@ const limpio = ({ name, sec, uds, litros, kilos }) => Object.fromEntries(Object.
 const fuera = (x, veces = 0) => ({ name: x.name, sec: secDe(x), st: 'out', n: (x.n || 0) + veces, t: x.t || 0 });
 
 const productos = n => n === 1 ? '1 producto' : `${n} productos`;
-// «Leche, Pan y Huevos»; si son muchos, «Leche, Pan, Huevos, Arroz, Sal y 9 más».
-const nombres = l => new Intl.ListFormat('es').format(l.length > 6 ? [...l.slice(0, 5).map(x => x.name), `${l.length - 5} más`] : l.map(x => x.name));
+// «Leche, Pan y Huevos»; si son más de seis, «Leche, Pan, Huevos, Arroz, Sal y 9 más».
+const algunos = l => l.length > 6 ? l.slice(0, 5) : l;
+const resto = l => l.length - algunos(l).length;
+const nombres = l => new Intl.ListFormat('es').format([...algunos(l).map(x => x.name), ...resto(l) ? [`${resto(l)} más`] : []]);
 
 /* ---------- Dibujo ---------- */
 const dibujo = Dibujos.de;
@@ -54,9 +56,24 @@ const escritos = new Map();
 const escribir = (id, html) => { if (escritos.get(id) !== html) { escritos.set(id, html); $(id).innerHTML = html; } };
 const chips = (accion, valores, actual) => valores.map(v => `<button data-${accion}="${v}" aria-pressed="${v === actual}">${SECCIONES[v]?.corto || v}</button>`).join('');
 // Tocar la tarjeta la selecciona; los puntos abren la ficha.
-const tarjeta = ([id, x]) => `<li class="tarjeta${x.st === 'cart' ? ' si' : ''}">
-  <button class="elegir" role="checkbox" aria-checked="${x.st === 'cart'}" data-marcar="${esc(id)}"><span class="foto">${dibujo(x.name, secDe(x))}<i class="marca">${OK}</i></span><span class="texto"><b>${esc(x.name)}</b>${cuanto(x) ? `<small>${esc(cuanto(x))}</small>` : ''}</span></button>
-  <button class="puntos" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}">${PUNTOS}</button></li>`;
+const tarjeta = (id, x) => `<button class="elegir" role="checkbox" data-marcar="${esc(id)}"><span class="foto">${dibujo(x.name, secDe(x))}<i class="marca">${OK}</i></span>
+  <span class="texto"><b>${esc(x.name)}</b>${cuanto(x) ? `<small>${esc(cuanto(x))}</small>` : ''}</span>${etiqueta(secDe(x))}</button>
+  <button class="puntos" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}">${PUNTOS}</button>`;
+const etiqueta = sec => sec === SIN_SECCION ? '' : `<span class="etiqueta s-${SECCIONES[sec].color}" aria-hidden="true">${SECCIONES[sec].corto || sec}</span>`;
+
+// Solo se tocan las tarjetas que cambian: así la selección se anima y no se pierde una pulsación a medias.
+const tarjetas = new Map(); // id → { html, li }
+function pintarTarjetas(ul, l) {
+  const li = l.map(([id, x]) => {
+    const html = tarjeta(id, x), t = tarjetas.get(id) || { li: document.createElement('li') };
+    if (t.html !== html) { t.html = t.li.innerHTML = html; t.li.className = 'tarjeta'; tarjetas.set(id, t); }
+    t.li.classList.toggle('si', x.st === 'cart');
+    t.li.firstElementChild.setAttribute('aria-checked', x.st === 'cart');
+    return t.li;
+  });
+  for (const viejo of [...ul.children]) if (!li.includes(viejo)) viejo.remove();
+  li.forEach((nuevo, i) => { if (ul.children[i] !== nuevo) ul.insertBefore(nuevo, ul.children[i] || null); });
+}
 
 const visibles = l => l.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro);
 const marcado = ([, x]) => x.st === 'cart';
@@ -72,12 +89,13 @@ function pintar() {
   $('total').textContent = productos(total);
   $('faltan').hidden = !listos;
   $('faltan').textContent = listos === total ? 'Todo listo' : `Faltan ${total - listos}`;
-  $('count').textContent = !total ? 'No hay nada pendiente' : 'Toca lo que vayas comprando';
+  $('count').hidden = !total;
+  $('count').textContent = 'Toca lo que vayas comprando';
   $('todos').hidden = !total;
   $('todos').textContent = visibles(l).every(marcado) ? 'Quitar selección' : 'Seleccionar todo';
   $('filtros').hidden = presentes.length < 2;
   escribir('filtros', chips('filtro', ['Todos', ...presentes], filtro));
-  escribir('list', visibles(l).map(tarjeta).join(''));
+  pintarTarjetas($('list'), visibles(l));
   $('empty').hidden = total > 0;
   $('abrir').disabled = false;
   $('barra').className = listos ? 'con' : '';
@@ -91,8 +109,8 @@ function pintar() {
 
 // Salen de la cesta, tras confirmarlo.
 async function comprar() {
-  const l = cesta().filter(marcado), n = l.length;
-  const r = await preguntar(n === 1 ? '¿Marcar como comprado?' : `¿Marcar ${n} productos como comprados?`, `${nombres(l.map(([, x]) => x))} ${n === 1 ? 'saldrá' : 'saldrán'} de la cesta.`, 'Confirmar');
+  const l = cesta().filter(marcado), n = l.length, x = l.map(([, x]) => x);
+  const r = await preguntar(x, n === 1 ? '¿Marcar como comprado?' : `¿Marcar ${n} productos como comprados?`, `${nombres(x)} ${n === 1 ? 'saldrá' : 'saldrán'} de la cesta.`, 'Confirmar');
   if (r !== 'si') return;
   l.forEach(([id, x]) => guardar(id, fuera(x, 1)));
   avisar(n === 1 ? '1 producto comprado' : `${n} productos comprados`, () => l.forEach(([id, x]) => guardar(id, x)));
@@ -105,12 +123,13 @@ function avisar(texto, alDeshacer) {
   deshacer = alDeshacer || null;
   $('undo').hidden = !alDeshacer;
   $('toast').hidden = false;
-  reloj = setTimeout(() => { $('toast').hidden = true; }, 6000);
+  reloj = setTimeout(() => { $('toast').hidden = true; }, alDeshacer ? 7000 : 3500);
 }
 
-// Pide confirmación. Devuelve 'si', 'no' o '' si se cierra sin elegir.
-const preguntar = (titulo, texto, si, no = 'Cancelar') => new Promise(alCerrar => {
+// Pide confirmación sobre unos productos. Devuelve 'si', 'no' o '' si se cierra sin elegir.
+const preguntar = (l, titulo, texto, si, no = 'Cancelar') => new Promise(alCerrar => {
   const d = $('pregunta');
+  $('pd').innerHTML = algunos(l).map(x => dibujo(x.name, secDe(x))).join('') + (resto(l) ? `<b>+${resto(l)}</b>` : '');
   [$('pt').textContent, $('px').textContent, $('psi').textContent, $('pno').textContent] = [titulo, texto, si, no];
   d.returnValue = '';
   d.onclose = () => { if (!d.open) alCerrar(d.returnValue); }; // el aviso de cierre llega algo después: puede haberse abierto otra vez
@@ -134,7 +153,7 @@ function pintarAnadir() {
   const texto = $('nuevo').value, p = interpretar(texto), mios = porClave();
   const opcion = x => {
     const listo = porConfirmar.get(clave(x.name)), y = listo || x, ya = !listo && enCesta(x);
-    const nota = cuanto(y) || (listo ? 'Por añadir' : ya ? 'En la cesta' : '');
+    const nota = cuanto(y) || (listo ? 'Añadido' : ya ? 'En la cesta' : '');
     return `<button class="tarjeta${listo ? ' si' : ya ? ' ya' : ''}" data-elegir="${esc(x.name)}">${dibujo(y.name, secDe(y))}<span class="texto"><b>${esc(y.name)}</b>${nota ? `<small>${esc(nota)}</small>` : ''}</span><i class="marca">${listo || ya ? OK : MAS}</i></button>`;
   };
   const grupo = (titulo, l) => l.length ? `<h3>${titulo}</h3><div class="tarjetas">${l.slice(0, 60).map(opcion).join('')}</div>` : '';
@@ -157,7 +176,7 @@ function pintarAnadir() {
   $('borrar').hidden = !texto;
   $('contador').hidden = !porConfirmar.size;
   $('confirmar').dataset.n = porConfirmar.size;
-  $('cuantos').textContent = `${productos(porConfirmar.size)} por añadir`;
+  $('cuantos').textContent = porConfirmar.size === 1 ? '1 producto añadido' : `${porConfirmar.size} productos añadidos`;
   $('cuales').textContent = nombres([...porConfirmar.values()].reverse());
 }
 function abrirAnadir() {
@@ -169,11 +188,11 @@ function abrirAnadir() {
   recordar();
 }
 // Vacía el buscador y lo deja listo para el siguiente.
-function siguiente() {
+function siguiente(conTeclado) {
   $('nuevo').value = '';
   $('opciones').scrollTop = 0;
   pintarAnadir();
-  $('nuevo').focus();
+  if (conTeclado) $('nuevo').focus();
   recordar();
 }
 function confirmar() {
@@ -188,17 +207,20 @@ function confirmar() {
   porConfirmar.clear();
   filtro = 'Todos';
   cerrarAnadir();
-  avisar(n === 1 ? '1 producto añadido' : `${n} productos añadidos`);
+  scrollTo(0, 0);
+  avisar(`${productos(n)} más en la cesta`);
 }
 function cerrarAnadir() {
   $('nuevo').value = '';
   $('anadir').close();
+  soltarFoco();
   recordarBorrador();
   pintar();
 }
 async function volver() {
   const n = porConfirmar.size;
-  const r = n ? await preguntar(`¿Añadir ${n === 1 ? 'el producto' : `los ${n} productos`} a la cesta?`, `Sin confirmar: ${nombres([...porConfirmar.values()])}.`, 'Añadir', 'Descartar') : 'no';
+  const l = [...porConfirmar.values()];
+  const r = n ? await preguntar(l, `¿Añadir ${n === 1 ? 'el producto' : `los ${n} productos`} a la cesta?`, `Sin confirmar: ${nombres(l)}.`, 'Añadir', 'Descartar') : 'no';
   if (r === 'si') confirmar();
   if (r === 'no') { porConfirmar.clear(); cerrarAnadir(); }
 }
@@ -217,9 +239,8 @@ const extra = () => {
   return ['Cancelar', () => {}];
 };
 function abrirFicha(modo, x, id) {
-  // El teclado solo sale si ya estaba abierto: quien toca una sugerencia puede usar los botones.
-  const escribiendo = document.activeElement === $('nuevo');
-  ficha = { modo, id, de: clave(x.name) };
+  // El teclado solo sale si ya estaba abierto: quien va tocando sugerencias usa los botones.
+  ficha = { modo, id, de: clave(x.name), teclado: document.activeElement === $('nuevo') };
   const { uds, litros, kilos } = medidas(x);
   $('fn').value = x.name;
   $('fn').setCustomValidity('');
@@ -232,7 +253,7 @@ function abrirFicha(modo, x, id) {
   $('fok').textContent = modo === 'anadir' ? 'OK' : 'Guardar';
   pintarFicha();
   $('ficha').showModal();
-  $(escribiendo ? 'fu' : 'ficha').focus();
+  $(ficha.teclado ? 'fu' : 'ficha').focus();
   recordar();
 }
 function pintarFicha() {
@@ -251,7 +272,7 @@ function elegir({ name, ...cantidad }) {
 }
 $('ff').onsubmit = e => {
   e.preventDefault();
-  const name = $('fn').value.trim(), { modo, id, de } = ficha;
+  const name = $('fn').value.trim(), { modo, id, de, teclado } = ficha;
   if (!name) return;
   const p = limpio({ name, sec: $('fs').value, uds: leer('fu'), [$('kilos').checked ? 'kilos' : 'litros']: leer('fm') });
   if (modo === 'anadir') {
@@ -259,7 +280,7 @@ $('ff').onsubmit = e => {
     porConfirmar.set(clave(name), p);
     recordarBorrador();
     $('ficha').close();
-    return siguiente();
+    return siguiente(teclado);
   }
   const x = almacen.items.get(id), igual = [...almacen.items].find(([otro, y]) => otro !== id && clave(y.name) === clave(name));
   if (igual && igual[1].st !== 'out') {
@@ -277,7 +298,13 @@ $('fn').oninput = () => { $('fn').setCustomValidity(''); if (ficha.auto) $('fs')
 for (const id of ['fu', 'fm']) $(id).oninput = () => { $(id).value = $(id).value.replace(/[^\d.,]/g, ''); };
 $('ff').oninput = () => { pintarFicha(); recordar(); };
 $('fq').onclick = () => { extra()[1](); $('ficha').close(); };
-$('ficha').onclose = () => { if ($('ficha').open) return; ficha = null; pintarAnadir(); recordar(); };
+$('ficha').onclose = () => { if ($('ficha').open) return; if (ficha?.modo === 'editar') soltarFoco(); ficha = null; pintarAnadir(); recordar(); };
+
+// Al cerrar, el foco vuelve al botón de partida. Con el dedo sobra; con teclado hace falta.
+let conDedo = false;
+addEventListener('pointerdown', () => { conDedo = true; }, true);
+addEventListener('keydown', () => { conDedo = false; }, true);
+function soltarFoco() { if (conDedo) document.activeElement?.blur(); }
 
 /* ---------- Acciones ---------- */
 const ACCIONES = {
@@ -308,16 +335,16 @@ $('anadir').oncancel = e => { e.preventDefault(); volver(); };
 $('anadir').onmousedown = $('ficha').onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
 $('buscador').onsubmit = e => { e.preventDefault(); const p = interpretar($('nuevo').value); if (p) elegir(p); };
 $('nuevo').oninput = () => { $('opciones').scrollTop = 0; pintarAnadir(); recordar(); };
-$('borrar').onclick = siguiente;
+$('borrar').onclick = () => siguiente(true);
 // En el móvil, si el teclado tapa la parte de abajo en vez de encoger la página, «Confirmar» pasa arriba.
 let ancho = innerWidth, alto = innerHeight;
-function teclado() {
+function colocarConfirmar() {
   if (innerWidth !== ancho) [ancho, alto] = [innerWidth, innerHeight];
   alto = Math.max(alto, innerHeight);
   if (!$('ficha').open) $('anadir').classList.toggle('escribiendo', document.activeElement === $('nuevo') && innerHeight > alto - 120);
 }
-$('nuevo').onfocus = $('nuevo').onblur = () => setTimeout(teclado);
-addEventListener('resize', teclado);
+$('nuevo').onfocus = $('nuevo').onblur = () => setTimeout(colocarConfirmar);
+addEventListener('resize', colocarConfirmar);
 $('confirmar').onclick = confirmar;
 $('psi').onclick = () => $('pregunta').close('si');
 $('pno').onclick = () => $('pregunta').close('no');

@@ -49,12 +49,13 @@ test('añade varios seguidos y los lleva juntos a la cesta', async ({ page }) =>
     await preparar(page, texto, cantidad);
     await expect(page.locator('#nuevo')).toHaveValue('');
     await expect(page.locator('#nuevo')).toBeFocused();
-    await expect(page.locator('#cuantos')).toHaveText(++n === 1 ? '1 producto por añadir' : `${n} productos por añadir`);
+    await expect(page.locator('#cuantos')).toHaveText(++n === 1 ? '1 producto añadido' : `${n} productos añadidos`);
   }
   expect(await cuantos(page)).toBe(0); // nada llega a la cesta hasta confirmar
   await boton(page, 'Confirmar').click();
   await expect(page.locator('#anadir')).toBeHidden();
   await expect(page.locator('#list li')).toHaveCount(4);
+  await expect(page.locator('#abrir')).not.toBeFocused(); // sin anillo de foco al usar el dedo
   // Solo se registra lo que se ha rellenado.
   const comun = { st: 'need', n: 0, t: expect.any(Number) };
   expect(await page.evaluate(() => Object.fromEntries(window.datos))).toEqual({
@@ -86,11 +87,13 @@ test('enseña primero los últimos añadidos y aparte lo que ya está en la cest
   await abrir(page);
   await expect(page.locator('#opciones h3')).toHaveText(['Últimos añadidos', 'Ya en la cesta']);
   expect(await sugeridos(page)).toEqual(['Pan', 'Arroz', 'Leche']);
-  // Al elegir uno, se marca sin cambiar de sitio.
+  // Al elegir uno, se marca sin cambiar de sitio y sin que salte el teclado.
+  await page.locator('#nuevo').blur();
   await boton(page, 'Arroz').click();
   await boton(page, 'Más unidades').click();
   await boton(page, 'OK').click();
   await expect(page.locator('.si')).toHaveText('Arroz1 ud.');
+  await expect(page.locator('#nuevo')).not.toBeFocused();
   expect(await sugeridos(page)).toEqual(['Pan', 'Arroz', 'Leche']);
 });
 
@@ -126,10 +129,11 @@ test('al salir sin confirmar pregunta qué hacer', async ({ page }) => {
   await boton(page, 'Volver a la cesta').click();
   await page.locator('#pregunta').getByRole('button', { name: 'Añadir' }).click();
   await expect(casilla(page, 'Pan')).toBeVisible();
-  // Sin nada pendiente, vuelve directamente.
+  // Sin nada pendiente, vuelve directamente. Con teclado, el foco vuelve al botón.
   await abrir(page);
-  await boton(page, 'Volver a la cesta').click();
+  await page.keyboard.press('Escape');
   await expect(page.locator('#anadir')).toBeHidden();
+  await expect(page.locator('#abrir')).toBeFocused();
 });
 
 test('lo que falta por confirmar no se pierde al cerrar la página', async ({ page }) => {
@@ -138,7 +142,7 @@ test('lo que falta por confirmar no se pierde al cerrar la página', async ({ pa
   await preparar(page, 'leche', { uds: '6' });
   await page.reload();
   await abrir(page);
-  await expect(page.locator('#cuantos')).toHaveText('1 producto por añadir');
+  await expect(page.locator('#cuantos')).toHaveText('1 producto añadido');
   await expect(page.locator('.si')).toHaveText('Leche6 uds.');
   await page.locator('.si').click();
   await boton(page, 'Quitar').click();
@@ -308,6 +312,10 @@ test('se seleccionan tocando la tarjeta y se quedan en su sitio', async ({ page 
   await casilla(page, 'Leche').click();
   await expect(casilla(page, 'Leche')).not.toBeChecked();
   await expect(boton(page, 'Marcar como comprado')).toBeHidden();
+  // Marcar no rehace la tarjeta: así se anima y no se pierde el foco.
+  await page.locator('#list li').first().evaluate(e => { window.primera = e; });
+  await page.getByRole('checkbox').first().click();
+  expect(await page.locator('#list li').first().evaluate(e => e === window.primera && e.contains(document.activeElement))).toBe(true);
 });
 
 test('marca como comprados tras confirmarlo, con opción de deshacer', async ({ page }) => {
@@ -359,11 +367,12 @@ test('selecciona todo, o solo la sección elegida', async ({ page }) => {
 
 test('muestra dos productos por fila en tarjetas bajas', async ({ page }) => {
   await cargar(page);
-  await anadir(page, '2 paquetes de servilletas de papel extragrandes para la cena', 'leche', '6 huevos camperos');
+  await anadir(page, '2 paquetes de servilletas de papel extragrandes para la cena', 'leche', '6 huevos camperos', 'pan', 'café molido');
   const c = await page.locator('#list li').evaluateAll(l => l.map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.height]));
   expect(c[0][1]).toBe(c[1][1]);
   expect(c[0][0]).toBeLessThan(c[1][0]);
-  for (const [, , alto] of c) expect(alto).toBeLessThan(75);
+  for (const [, , alto] of c.slice(0, 4)) expect(alto).toBeLessThan(66);
+  expect(c[4][2]).toBeLessThan(90); // el nombre largo se lee entero
 });
 
 test('si no se puede guardar, vuelve atrás y avisa', async ({ page }) => {

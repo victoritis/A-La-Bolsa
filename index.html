@@ -8,13 +8,15 @@
 <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
-<header>
-  <svg class="logo" viewBox="0 0 48 52" aria-hidden="true">
+<svg hidden><symbol id="bolsa" viewBox="0 0 48 52">
     <path d="M13 18C9 9 17 4 21 13M22 15C20 4 29 1 30 13M30 15C33 6 42 8 36 18" fill="#5a9a62"/>
     <circle cx="19" cy="15" r="6" fill="#d9503c"/><path d="m30 19 5-14 4 2-4 13z" fill="#e8963a"/>
     <path d="M7 17h34l2 31q0 3-3 3H8q-3 0-3-3z" fill="#dcae78"/><path d="M7 17h34l.5 7h-35z" fill="#c6935a"/>
     <circle cx="18" cy="34" r="2" fill="#4a3220"/><circle cx="30" cy="34" r="2" fill="#4a3220"/><path d="M20 39q4 4 8 0" fill="none" stroke="#4a3220" stroke-width="2" stroke-linecap="round"/>
-  </svg>
+</symbol></svg>
+
+<header>
+  <svg class="logo" aria-hidden="true"><use href="#bolsa"/></svg>
   <strong>A la<br>bolsa</strong>
   <div id="estado" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.300 11h10l2.200-8H6.500"/><circle cx="9" cy="19.500" r="1.300"/><circle cx="17" cy="19.500" r="1.300"/></svg>
@@ -33,7 +35,7 @@
 
   <section id="principal">
     <nav id="filtros" class="chips" aria-label="Filtrar por sección"></nav>
-    <div id="empty" hidden><strong>Tu cesta está vacía</strong>Añade lo primero que haya que comprar.</div>
+    <div id="empty" class="vacio" hidden><svg class="logo" aria-hidden="true"><use href="#bolsa"/></svg><b>Tu cesta está vacía</b>Añade lo primero que haga falta en casa.</div>
     <ul id="list" class="tarjetas"></ul>
   </section>
 
@@ -92,6 +94,7 @@
 </dialog>
 
 <dialog id="pregunta" aria-labelledby="pt" aria-describedby="px">
+  <div id="pd" aria-hidden="true"></div>
   <h2 id="pt"></h2>
   <p id="px"></p>
   <div class="acciones"><button type="button" id="pno" class="secundario"></button><button type="button" id="psi" class="principal"></button></div>

@@ -624,3 +624,44 @@ test('si la página se actualiza, la sección elegida a mano se conserva', async
   await page.fill('#fn', 'Pan rallado');
   await expect(page.locator('#fs')).toHaveValue('Mascotas');
 });
+
+test.describe('con animaciones', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test('al comprar, las demás tarjetas se deslizan a su sitio y no queda rastro de la que sale', async ({ page }) => {
+    await cargar(page, { a: producto('Arroz', 'Despensa', 'cart'), b: producto('Garbanzos', 'Despensa', 'need'), c: producto('Lentejas', 'Despensa', 'need') });
+    await boton(page, 'Marcar como comprado').click();
+    await page.evaluate(() => {
+      window.pasos = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (pasos, ...resto) { window.pasos.push([this.innerText.trim(), Object.keys(pasos).join()]); return animate.call(this, pasos, ...resto); };
+    });
+    await boton(page, 'Confirmar').click();
+    await expect.poll(() => page.evaluate(() => window.pasos)).toEqual([['Garbanzos', 'translate'], ['Lentejas', 'translate'], ['Arroz', 'opacity,scale']]);
+    await expect(page.locator('#principal > li')).toHaveCount(0);
+    await expect(page.locator('#list .texto')).toHaveText(['Garbanzos', 'Lentejas']);
+  });
+
+  test('mientras se cierra una ficha ya se puede tocar lo de detrás', async ({ page }) => {
+    await cargar(page, { a: producto('Arroz', 'Despensa', 'need') });
+    await boton(page, 'Editar Arroz').click();
+    const debajo = await page.evaluate(() => {
+      document.querySelector('#ficha').close();
+      const { x, y } = document.querySelector('.elegir').getBoundingClientRect();
+      return { sigue: getComputedStyle(document.querySelector('#ficha')).display, toca: document.elementFromPoint(x + 60, y + 20).closest('.elegir') !== null };
+    });
+    expect(debajo).toEqual({ sigue: 'block', toca: true });
+    await expect(page.locator('#ficha')).toBeHidden();
+  });
+});
+
+test('no anima nada si el móvil pide reducir el movimiento', async ({ page }) => {
+  await cargar(page, { a: producto('Arroz', 'Despensa', 'cart'), b: producto('Pan', 'Panadería', 'need') });
+  const animaciones = () => page.evaluate(() => document.getAnimations().length);
+  await boton(page, 'Marcar como comprado').click();
+  expect(await animaciones()).toBe(0);
+  await boton(page, 'Confirmar').click();
+  expect(await animaciones()).toBe(0);
+  await abrir(page);
+  expect(await animaciones()).toBe(0);
+});

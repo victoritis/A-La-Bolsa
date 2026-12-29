@@ -14,6 +14,8 @@
   --menta: light-dark(#dfeee2, #294030);
   --rojo: light-dark(#b3392a, #ff9a8a);
   --sombra: 0 1px 2px #5a4a2a12, 0 3px 10px #5a4a2a0c;
+  --halo: light-dark(#7fb892, #5f9a74);
+  --curva: cubic-bezier(.2, .8, .2, 1);
 }
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
@@ -29,16 +31,20 @@
 * { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
 html { scroll-padding-top: 72px }
-html:has(dialog[open]) { overflow: hidden }
+html:has(#anadir[open]) { overflow: hidden }
+@media (pointer: coarse) { html:has(dialog[open]) { overflow: hidden } }
 body { margin: 0; min-height: 100vh; background: var(--fondo); color: var(--tinta); font: 15px/1.4 Inter, system-ui, sans-serif; letter-spacing: -.008em; overflow-x: clip }
 button, input, select { font: inherit; color: inherit; letter-spacing: inherit }
-button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: scale .2s var(--curva), background-color .18s, border-color .18s, color .18s, opacity .18s }
+button:active:enabled { scale: .95; transition-duration: .07s }
 button:disabled { opacity: .35; cursor: default }
 :focus-visible { outline: 2px solid var(--verde); outline-offset: 2px }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 ul { list-style: none; margin: 0; padding: 0 }
 h1, h2, p { margin: 0 }
 
+/* Avance de la compra: una línea que crece bajo la cabecera */
+header::after { content: ''; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--verde); transform-origin: 0; scale: var(--hecho, 0) 1; transition: scale .4s var(--curva) }
 header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 9px; height: 60px; padding: 0 max(16px, 50vw - 544px); background: var(--papel); border-bottom: 1px solid var(--linea) }
 header strong { font-size: 15px; font-weight: 700; line-height: 1.05; color: var(--verde); text-transform: uppercase; letter-spacing: .01em }
 .logo { width: 34px; height: 37px; stroke: none }
@@ -68,14 +74,21 @@ h1 { grid-column: span 2 }
 #barra { position: fixed; inset: auto 0 0; z-index: 2; display: flex; gap: 8px; padding: 26px max(16px, 50% - 240px) 16px; background: linear-gradient(transparent, var(--fondo) 38%); pointer-events: none }
 #barra button[id] { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 12px; font-size: 16px; white-space: nowrap; pointer-events: auto; opacity: 1 }
 #barra svg { flex: none; width: 19px; stroke-width: 2.2 }
-#abrir, #comprados { flex: 1 }
+/* Al seleccionar algo, «Añadir» se encoge y deja sitio a «Marcar como comprados» */
+#abrir, #comprados { flex: 1 1 0; transition: flex .28s var(--curva), gap .28s var(--curva), padding .28s var(--curva), scale .2s var(--curva), background-color .2s, color .2s, opacity .2s }
+#abrir span { max-width: 100%; overflow: hidden; transition: max-width .28s var(--curva), opacity .15s }
+#comprados { overflow: hidden }
+@starting-style { #comprados { flex-grow: 0; padding: 0; opacity: 0 } }
+#barra #abrir:disabled { opacity: .5 }
 #abrir[data-n]::after { content: attr(data-n) }
 #abrir::after, #confirmar::after { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; background: #fff; color: #2f5c40; font-size: 14px }
 .resumen { display: none }
 .progreso { height: 8px; border-radius: 4px; background: var(--linea); margin-top: 9px; overflow: hidden }
-.progreso i { display: block; height: 100%; width: 0; border-radius: 4px; background: light-dark(#8fc3a0, #6fae86); transition: width .35s }
+.progreso i { display: block; height: 100%; width: calc(var(--hecho, 0) * 100%); border-radius: 4px; background: light-dark(#8fc3a0, #6fae86); transition: width .4s var(--curva) }
 
-#toast { position: fixed; inset: auto 16px 82px; z-index: 3; max-width: 460px; margin: auto; background: light-dark(#262a25, #e9e7de); color: light-dark(#fff, #1c1f1b); border-radius: 10px; padding: 0 4px 0 15px; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 6px 20px #0003 }
+#toast { position: fixed; inset: auto 16px 82px; z-index: 3; max-width: 460px; margin: auto; background: light-dark(#262a25, #e9e7de); color: light-dark(#fff, #1c1f1b); border-radius: 10px; padding: 0 4px 0 15px; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 6px 20px #0003; --desde: 0 16px; transition: opacity .2s, translate .25s var(--curva), display .25s allow-discrete }
+#toast[hidden] { opacity: 0; translate: var(--desde); pointer-events: none }
+@starting-style { #toast { opacity: 0; translate: var(--desde) } }
 #toast button { flex: none; font-weight: 600; min-height: 44px; padding: 0 12px; color: light-dark(#a9dcb9, #2f6545) }
 
 /* Tarjeta de producto dentro de un botón */
@@ -98,15 +111,29 @@ input::placeholder { color: var(--suave); opacity: 1 }
 .icono svg { width: 22px }
 #barra.con #abrir, .secundario { border: 1px solid var(--linea); background: var(--papel); border-radius: 10px; font-weight: 550; padding: 0 16px; min-height: 46px }
 
-dialog { width: min(440px, 100vw - 24px); max-width: none; max-height: calc(100% - 24px); margin: 12px auto auto; border: 1px solid var(--linea); border-radius: 16px; background: var(--papel); color: var(--tinta); padding: 16px; box-shadow: 0 20px 50px #0004 }
+dialog { position: fixed; inset: 0; z-index: 4; width: min(440px, 100vw - 24px); max-width: none; max-height: calc(100% - 24px); margin: 12px auto auto; border: 1px solid var(--linea); border-radius: 16px; background: var(--papel); color: var(--tinta); padding: 16px; box-shadow: 0 20px 50px #0004 }
 dialog::backdrop { background: #14181380 }
+/* Entran y salen con suavidad, desde donde digan --desde, --escala y --alfa. «Añadir» entra por la derecha, como otra pantalla. */
+dialog { --desde: 0 -14px; --escala: .98; --alfa: 0 } #anadir { --desde: 100% 0; --escala: 1; --alfa: 1 } #pregunta { --desde: 0 10px; --escala: .95 }
+dialog, dialog::backdrop { transition: opacity .15s, translate .28s var(--curva), scale .28s var(--curva), display .28s allow-discrete, overlay .28s allow-discrete }
+dialog:not([open]) { opacity: var(--alfa); translate: var(--desde); scale: var(--escala); pointer-events: none }
+dialog:not([open])::backdrop { opacity: 0; pointer-events: none }
+@starting-style { dialog[open] { opacity: var(--alfa); translate: var(--desde); scale: var(--escala) } dialog[open]::backdrop { opacity: 0 } }
 dialog:focus { outline: 0 }
 .acciones { display: flex; gap: 10px; margin-top: 16px }
 .acciones button { flex: 1 1 0; white-space: nowrap; min-width: max-content }
 
 /* Tarjeta de la cesta: toda la tarjeta selecciona, menos los puntos */
-li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; transition: background .15s, border-color .15s, opacity .25s }
-@starting-style { li.tarjeta { opacity: 0 } }
+li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; transition: background-color .18s, border-color .18s, scale .2s var(--curva), opacity .22s }
+@starting-style { li.tarjeta { opacity: 0; scale: .94 } }
+li.tarjeta:has(.elegir:active) { scale: .97 } .elegir:active:enabled { scale: none }
+#principal { position: relative }
+/* Recién llegada a la cesta: un halo que se apaga */
+[nueva]::after { content: ''; position: absolute; inset: -3px; border: 3px solid var(--halo); border-radius: 15px; opacity: 0; pointer-events: none; animation: apagar 1.6s }
+@keyframes apagar { 0%, 45% { opacity: 1 } }
+/* Mientras carga */
+.hueco { height: 54px; border-radius: 12px; background: var(--linea); opacity: 0; animation: latir .9s .15s infinite alternate }
+@keyframes latir { to { opacity: .7 } }
 .elegir { align-self: stretch; display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 9px; padding: 6px 0 6px 6px; text-align: start }
 .elegir:focus-visible { outline: 0 } .tarjeta:has(.elegir:focus-visible) { outline: 2px solid var(--verde); outline-offset: 1px }
 .foto { position: relative }
@@ -118,7 +145,8 @@ li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; transition: ba
 .si .etiqueta { background: var(--papel) }
 
 /* Apartado «Añadir»: ocupa toda la pantalla */
-#anadir { width: 100%; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--fondo); grid-template: auto auto 1fr auto / 100% }
+#anadir { width: 100%; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: -1px 0 var(--linea); background: var(--fondo); grid-template: auto auto 1fr auto / 100%; overflow: clip }
+#anadir::backdrop { background: #14181333 }
 #anadir[open] { display: grid }
 .cabecera, #buscador, #contador, #opciones { padding-inline: max(16px, 50% - 360px) }
 .cabecera { display: flex; align-items: center; gap: 2px; height: 56px; background: var(--papel) }
@@ -133,10 +161,14 @@ li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; transition: ba
 #borrar svg { width: 18px }
 #opciones { overflow-y: auto; overscroll-behavior: contain; padding-block: 0 24px }
 #opciones h3 { margin: 18px 0 9px; font-size: 14px; font-weight: 600; color: var(--suave) }
-.vacio { text-align: center; color: var(--suave); padding: 44px 16px; text-wrap: balance }
+.vacio { transition: opacity .3s, translate .3s var(--curva); text-align: center; color: var(--suave); padding: 44px 16px; text-wrap: balance }
+@starting-style { .vacio { opacity: 0; translate: 0 10px } }
 .vacio .logo { display: block; width: 76px; height: 82px; margin: 7vh auto 16px }
 .vacio b { display: block; color: var(--tinta); font-size: 17px; font-weight: 600; margin-bottom: 3px }
 #contador { display: flex; align-items: center; gap: 14px; padding-block: 11px 13px; background: var(--papel); border-top: 1px solid var(--linea); box-shadow: 0 -4px 14px #5a4a2a10 }
+#contador { transition: translate .25s var(--curva), display .25s allow-discrete }
+#anadir:not(.escribiendo) #contador[hidden] { translate: 0 100% }
+@starting-style { #anadir:not(.escribiendo) #contador { translate: 0 100% } }
 #contador p { flex: 1; line-height: 1.3 }
 #contador b { font-weight: 650 }
 #contador small { display: block; font-size: 13px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -185,10 +217,11 @@ li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; transition: ba
 #pd { display: flex; margin-bottom: 14px }
 #pd > * { flex: none; width: 46px; height: 46px; border-radius: 12px; border: 2px solid var(--papel); margin-inline-end: -9px }
 #pd b { display: grid; place-items: center; background: var(--arena); color: var(--suave); font-size: 14px; font-weight: 600 }
-#anadir #toast { inset: 8px 12px auto }
+#anadir #toast { inset: 8px 12px auto; --desde: 0 -16px }
 
-@media (min-width: 640px) { .tarjetas { grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)) } #ficha { margin: auto } }
+@media (min-width: 640px) { #anadir { --desde: 0 24px; --alfa: 0 } #anadir::backdrop { background: none } .tarjetas { grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)) } #ficha { margin: auto } }
 @media (min-width: 940px) {
+  header::after { display: none }
   main { grid-template-columns: 1fr 312px; column-gap: 32px; grid-template-rows: auto auto 1fr; padding: 30px 16px 60px }
   .tarjetas { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px }
   h1 { font-size: 29px }
@@ -204,6 +237,6 @@ li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; transition: ba
   #abrir, #comprados { flex: none }
   #toast { inset: auto 24px 24px auto; min-width: 320px }
 }
-@media (max-width: 939px) { .con #abrir { position: relative; flex: 0 0 50px; padding: 0 } .con #abrir::after { position: absolute; inset: -7px -7px auto auto; border: 1px solid var(--borde) } .con #abrir span { position: absolute; clip-path: inset(50%) } }
+@media (max-width: 939px) { #barra.con #abrir { position: relative; flex: 0 0 50px; padding: 0; gap: 0 } .con #abrir::after { position: absolute; inset: -7px -7px auto auto; border: 1px solid var(--borde) } .con #abrir span { max-width: 0; opacity: 0 } }
 @media (max-width: 350px) { #comprados svg { display: none } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { transition: none !important; animation: none !important } .hueco { opacity: .5 } }

@@ -51,9 +51,38 @@ const escribir = (id, html) => { if (escritos.get(id) !== html) { escritos.set(i
 const decir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 const atributo = (e, k, v) => { if (e.getAttribute(k) !== String(v)) e.setAttribute(k, v); };
 
+/* ---------- Animaciones: breves, y ninguna si el móvil pide reducir el movimiento ---------- */
+const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+const animar = (e, pasos, duration) => quieto.matches ? null : e?.animate(pasos, { duration, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+const botar = (e, ...pasos) => animar(e, { scale: [...pasos, 1] }, 260);
+// Las tarjetas que se van se desvanecen, y las demás se deslizan hasta su nuevo sitio.
+// Primero se mide todo y luego se mueve: a la vez, el navegador recolocaría la página con cada tarjeta.
+function deslizar(caja, colocar) {
+  if (quieto.matches || $('anadir').open) return colocar();
+  const antes = [...caja.children].map(e => [e, e.getBoundingClientRect()]);
+  for (const [e] of antes) e.viaje?.cancel();
+  colocar();
+  const marco = caja.parentNode.getBoundingClientRect(), seVe = r => r.bottom > 0 && r.top < innerHeight;
+  const viajes = [], copias = [];
+  for (const [e, a] of antes) {
+    if (e.isConnected) {
+      const b = e.getBoundingClientRect(), x = a.left - b.left, y = a.top - b.top;
+      if ((x || y) && (seVe(a) || seVe(b))) viajes.push([e, `${x}px ${y}px`]);
+    } else if (e.hecho && seVe(a)) {
+      const copia = e.cloneNode(true);
+      copia.inert = true;
+      copia.style = `position: absolute; transition: none; opacity: 0; left: ${a.left - marco.left}px; top: ${a.top - marco.top}px; width: ${a.width}px; height: ${a.height}px`;
+      copias.push(copia);
+    }
+  }
+  caja.parentNode.append(...copias);
+  for (const [e, desde] of viajes) e.viaje = animar(e, { translate: [desde, '0 0'] }, 280);
+  for (const e of copias) animar(e, { opacity: [1, 0], scale: [1, 0.9] }, 200).onfinish = () => e.remove();
+}
+
 // Deja en la caja un elemento por producto y solo toca los que cambian: así se animan y no se pierde el foco ni una pulsación a medias.
 const hechos = new Map(); // caja → clave → elemento
-function pintarLista(caja, etiqueta, l) { // l: { k: clave, html, y si acaso clase y datos }
+function pintarLista(caja, etiqueta, l, mover = (_, colocar) => colocar()) { // l: { k: clave, html, y si acaso clase y datos }
   if (!hechos.has(caja)) hechos.set(caja, new Map());
   const suyos = hechos.get(caja);
   const lista = l.map(({ k, html, clase, datos }) => {
@@ -64,9 +93,11 @@ function pintarLista(caja, etiqueta, l) { // l: { k: clave, html, y si acaso cla
     for (const d in datos) atributo(e, `data-${d}`, datos[d]);
     return e;
   });
-  const quedan = new Set(lista);
-  for (const e of [...caja.children]) if (!quedan.has(e)) e.remove();
-  lista.forEach((e, i) => { if (caja.children[i] !== e) caja.insertBefore(e, caja.children[i] || null); });
+  if (caja.children.length !== lista.length || lista.some((e, i) => caja.children[i] !== e)) mover(caja, () => {
+    const quedan = new Set(lista);
+    for (const e of [...caja.children]) if (!quedan.has(e)) e.remove();
+    lista.forEach((e, i) => { if (caja.children[i] !== e) caja.insertBefore(e, caja.children[i] || null); });
+  });
   return lista;
 }
 
@@ -107,7 +138,7 @@ function pintarCesta() {
   const secciones = ['Todos', ...presentes];
   pintarLista($('filtros'), 'button', secciones.map(s => ({ k: s, html: SECCIONES[s]?.corto || s, datos: { filtro: s } })))
     .forEach((e, i) => atributo(e, 'aria-pressed', secciones[i] === filtro));
-  pintarLista($('list'), 'li', aLaVista.map(tarjeta))
+  pintarLista($('list'), 'li', aLaVista.map(tarjeta), deslizar)
     .forEach((e, i) => atributo(e.firstElementChild, 'aria-checked', marcado(aLaVista[i])));
   $('empty').hidden = total > 0;
   $('abrir').disabled = false;
@@ -119,7 +150,7 @@ function pintarCesta() {
   $('comprados').hidden = !listos;
   escribir('hechos', listos === 1 ? 'Marcar como comprado' : `Marcar ${listos} como comprados`);
   escribir('avance', `Llevas <b>${listos}</b> de ${total}`);
-  $('relleno').style.width = `${total ? listos / total * 100 : 0}%`;
+  for (const e of [$('relleno'), document.querySelector('header')]) e.style.setProperty('--hecho', total ? listos / total : 0);
   if ($('anadir').open) pintarOpciones(); else prepararAnadir();
 }
 
@@ -217,6 +248,7 @@ function prepararAnadir() {
   preparando = true;
   (window.requestIdleCallback || setTimeout)(() => {
     preparando = false;
+    nombres([{ name: 'a' }, { name: 'b' }]); // la primera enumeración es lenta
     if (!$('anadir').open) { ordenarHistoria(); pintarOpciones(); }
   });
 }
@@ -245,17 +277,25 @@ async function confirmar() {
     if (r === 'si') porConfirmar.set(clave(p.name), p);
   }
   const mios = porClave(), n = porConfirmar.size;
+  const nuevos = [];
   let t = Date.now();
   for (const [c, p] of porConfirmar) {
     const [conocido, x] = mios.get(c) || [];
     let id = conocido || normalizar(p.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'p';
     if (!conocido && almacen.items.has(id)) id += '-' + Math.random().toString(36).slice(2, 8);
     guardar(id, { ...limpio(p), st: 'need', n: x?.n || 0, t: t++ });
+    nuevos.push(id);
   }
   porConfirmar.clear();
   filtro = 'Todos';
   cerrarAnadir();
   scrollTo(0, 0);
+  // Un halo que se apaga enseña dónde ha quedado cada uno.
+  for (const id of nuevos) {
+    const e = hechos.get($('list')).get(id);
+    e.toggleAttribute('nueva', true);
+    setTimeout(() => e.removeAttribute('nueva'), 1600);
+  }
   avisar(`${productos(n)} más en la cesta`);
 }
 // El móvil también puede cerrarlo por su cuenta, al volver atrás dos veces seguidas: no se pierde lo preparado.
@@ -340,7 +380,10 @@ $('ff').onsubmit = e => {
     porConfirmar.set(c, p);
     recordarBorrador();
     $('ficha').close();
-    return siguiente(teclado);
+    siguiente(teclado);
+    botar(document.querySelector(`[data-elegir="${CSS.escape(name)}"] .marca`), 0.6, 1.2);
+    botar($('confirmar'), 1, 1.06);
+    return;
   }
   // Si otro móvil lo ha borrado entretanto, vale lo que se ha editado aquí.
   const x = almacen.items.get(id) || ficha.x, y = { ...p, st: x.st, n: Math.max(x.n || 0, igual?.n || 0), t: x.t || 0 };
@@ -378,7 +421,12 @@ const ACCIONES = {
   editar: id => abrirFicha('editar', almacen.items.get(id), id),
   elegir: name => { const { name: _, ...cantidad } = interpretar($('nuevo').value) || {}; elegir({ name, ...cantidad }); },
   paso: (n, { campo }) => { poner(campo, (leer(campo) || 0) + +n); pintarFicha(); recordar(); },
-  filtro: s => { filtro = s; pintar(); recordar(); },
+  filtro: s => {
+    filtro = s;
+    pintar();
+    recordar();
+    document.querySelector('#filtros [aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' });
+  },
 };
 // Tocar el fondo cierra, pero no si se empezó dentro: por ejemplo, al seleccionar el nombre con el ratón.
 const enElFondo = e => {

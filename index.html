@@ -5,6 +5,7 @@
 <title>A la bolsa</title>
 <meta name="claude:search" content="Aplicación de lista de la compra para el móvil, en español. Se añaden varios productos seguidos desde un buscador que sugiere los ya añadidos otras veces, con unidades y litros o kilos opcionales, y se confirman juntos para pasar a la cesta. Lo comprado se selecciona y se marca tras una confirmación. Tarjetas pequeñas con ilustraciones, dos por fila, sobre fondo crema con detalles verdes. También: cesta de la compra, lista del súper, shopping list, grocery list.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<link rel="preload" href="fuentes/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
@@ -45,7 +46,7 @@
       <div class="caja"><p id="avance"></p><div class="progreso"><i id="relleno"></i></div></div>
     </div>
     <button id="abrir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Añadir a la cesta</span></button>
-    <button id="comprados" class="principal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span></span></button>
+    <button id="comprados" class="principal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span id="hechos"></span></button>
   </aside>
 </main>
 
@@ -64,7 +65,11 @@
     </div>
     <button id="poner" class="principal" disabled>Añadir</button>
   </form>
-  <div id="opciones"></div>
+  <div id="opciones">
+    <section id="ultimos" hidden><h3></h3><div class="tarjetas"></div></section>
+    <section id="puestos" hidden><h3></h3><div class="tarjetas"></div></section>
+    <p id="nota" class="vacio" hidden></p>
+  </div>
   <div id="contador" hidden>
     <p role="status"><b id="cuantos"></b><small id="cuales"></small></p>
     <button type="button" id="confirmar" class="principal" aria-label="Confirmar">Confirmar</button>
@@ -103,7 +108,6 @@
 <script src="js/ilustraciones.js"></script>
 <script src="js/productos.js"></script>
 <script src="js/catalogo.js"></script>
-<script src="js/dibujos.js"></script>
 <script src="js/almacen.js"></script>
 <script src="js/app.js"></script>
 </body>

@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('url');
 const path = require('path');
+const fs = require('fs');
 const simular = require('./almacen-simulado');
 const URL_APP = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 
@@ -95,6 +96,16 @@ test('enseña primero los últimos añadidos y aparte lo que ya está en la cest
   await expect(page.locator('.si')).toHaveText('Arroz1 ud.');
   await expect(page.locator('#nuevo')).not.toBeFocused();
   expect(await sugeridos(page)).toEqual(['Pan', 'Arroz', 'Leche']);
+});
+
+test('al escribir y borrar no se rehacen las sugerencias', async ({ page }) => {
+  await cargar(page, { a: producto('Arroz', 'Despensa'), b: producto('Pan', 'Panadería') });
+  await abrir(page);
+  await page.locator('[data-elegir="Arroz"]').evaluate(e => { window.arroz = e; });
+  await page.fill('#nuevo', 'pa');
+  expect(await sugeridos(page)).toEqual(['Pan']);
+  await boton(page, 'Borrar lo escrito').click();
+  expect(await page.locator('[data-elegir="Arroz"]').evaluate(e => e === window.arroz)).toBe(true);
 });
 
 test('si ya está en la cesta, cambia su cantidad en vez de repetirlo', async ({ page }) => {
@@ -217,10 +228,13 @@ test('cada producto conocido tiene su sección y su imagen', async ({ page }) =>
     return {
       repetidos: nombres.length - new Set(nombres.map(Catalogo.clave)).size,
       sueltos: nombres.filter(n => Catalogo.seccion(n) === SIN_SECCION),
-      sinImagen: Object.values(SECCIONES).flatMap(s => s.grupos).filter(g => !GENERICAS[g]),
+      sinColor: Object.values(SECCIONES).flatMap(s => s.grupos).filter(g => !GENERICAS[g]),
+      imagenes: { productos: Object.keys(ILUSTRACIONES).sort(), grupos: Object.keys(GENERICAS).sort() },
     };
   });
-  expect(r).toEqual({ repetidos: 0, sueltos: [], sinImagen: [] });
+  // Cada ilustración tiene su archivo, y no sobra ninguno.
+  const archivos = carpeta => fs.readdirSync(path.join(__dirname, '..', 'img', carpeta)).map(f => f.replace('.svg', '')).sort();
+  expect(r).toEqual({ repetidos: 0, sueltos: [], sinColor: [], imagenes: { productos: archivos('productos'), grupos: archivos('grupos') } });
 });
 
 test('usa la imagen propia, la genérica del grupo o la común', async ({ page }) => {

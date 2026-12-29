@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('url');
 const path = require('path');
+const simular = require('./almacen-simulado');
 const URL_APP = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 
 let errores;
@@ -8,24 +9,7 @@ test.beforeEach(async ({ page }) => {
   errores = [];
   page.on('pageerror', e => errores.push(e.message));
   await page.route(/^https?:/, r => r.abort());
-  // Almacén simulado con la misma interfaz que usa la aplicación.
-  await page.addInitScript(() => {
-    const datos = new Map();
-    let avisar = () => {};
-    const id = ruta => ruta.split('/')[1];
-    const db = {
-      collection: () => ({ onSnapshot: cb => {
-        avisar = () => cb({ metadata: { fromCache: false }, docs: [...datos].map(([k, v]) => ({ id: k, data: () => v })) });
-        avisar();
-      } }),
-      doc: ruta => ({
-        set: async v => { datos.set(id(ruta), v); avisar(); },
-        delete: async () => { datos.delete(id(ruta)); avisar(); },
-      }),
-    };
-    window.datos = datos;
-    window.claude = { use: async () => db };
-  });
+  await page.addInitScript(simular);
   await page.goto(URL_APP);
   await expect(page.locator('#abrir')).toBeEnabled();
 });
@@ -52,6 +36,13 @@ for (const [texto, name, qty, sec] of [
   ['bolsa de patatas', 'Bolsa de patatas', '', 'Fruta y verdura'],
   ['pienso para gatos', 'Pienso para gatos', '', 'Mascotas'],
   ['regalo para Ana', 'Regalo para Ana', '', 'Ninguna'],
+  ['medio kilo de carne picada', 'Carne picada', '0,5 kg', 'Carne y pescado'],
+  ['una docena de huevos', 'Huevos', '12', 'Lácteos y huevos'],
+  ['cuarto y mitad de jamón york', 'Jamón york', '375 g', 'Carne y pescado'],
+  ['litro y medio de leche', 'Leche', '1,5 l', 'Lácteos y huevos'],
+  ['dos barras de pan', 'Pan', '2 barras', 'Panadería'],
+  ['un melón', 'Melón', '', 'Fruta y verdura'],
+  ['3/4 kg ternera', 'Ternera', '0,75 kg', 'Carne y pescado'],
 ]) test(`interpreta «${texto}»`, async ({ page }) => {
   await anadir(page, texto);
   await expect(page.locator('#list')).toContainText(name);
@@ -84,6 +75,26 @@ test('edita y elimina, con opción de deshacer', async ({ page }) => {
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   await page.getByRole('button', { name: 'Deshacer' }).click();
   await expect(casilla(page, 'Patatas nuevas')).toBeVisible();
+});
+
+test('no permite dos productos con el mismo nombre al editar', async ({ page }) => {
+  await anadir(page, 'leche', 'pan');
+  await page.getByRole('button', { name: 'Editar Pan' }).click();
+  await page.fill('#en', 'leches');
+  await expect(page.locator('#es')).toHaveValue('Lácteos y huevos'); // la sección sigue al nombre
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.locator('#dlg')).toBeVisible();
+  expect(await page.locator('#en').evaluate(e => e.validationMessage)).toContain('ya está en la lista');
+  expect((await guardado(page, 'pan')).name).toBe('Pan');
+});
+
+test('con solo una cantidad pide el producto', async ({ page }) => {
+  await page.getByRole('button', { name: 'Añadir producto' }).click();
+  await page.fill('#nuevo', 'medio kilo');
+  await page.press('#nuevo', 'Enter');
+  await expect(page.locator('#aviso')).toHaveText('Falta el producto');
+  await expect(page.locator('#nuevo')).toHaveValue('medio kilo');
+  expect(await page.evaluate(() => window.datos.size)).toBe(0);
 });
 
 test('termina la compra, deshace y sugiere lo comprado', async ({ page }) => {
@@ -198,6 +209,8 @@ test('al abrir «Añadir» salen los últimos añadidos, el más nuevo primero',
 
 test('busca en el catálogo y respeta la cantidad escrita', async ({ page }) => {
   await abrirPanel(page);
+  await page.fill('#nuevo', 'pat');
+  expect((await nombres(page))[0]).toBe('Patatas');
   await page.fill('#nuevo', '3 kg pata');
   expect((await nombres(page)).slice(0, 2)).toEqual(['Pata', 'Patatas']);
   await page.locator('#opciones').getByRole('button', { name: 'Patatas 3 kg', exact: true }).click();

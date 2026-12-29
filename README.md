@@ -2,6 +2,24 @@
 
 Lista de la compra para el móvil. El objetivo final es que todos los móviles de casa compartan la misma lista.
 
+## Pantallas
+
+Hay una pantalla principal y dos paneles que se abren sobre ella: «Añadir» y «Editar producto».
+
+| Lista | Carro y resumen | Lista vacía |
+|---|---|---|
+| ![Lista de la compra](docs/capturas/1-lista.jpg) | ![Carro y resumen](docs/capturas/2-carro.jpg) | ![Lista vacía](docs/capturas/8-vacia.jpg) |
+| **Añadir: recientes** | **Añadir: buscar** | **Añadir: secciones** |
+| ![Últimos añadidos](docs/capturas/3-recientes.jpg) | ![Búsqueda](docs/capturas/4-buscar.jpg) | ![Secciones](docs/capturas/5-secciones.jpg) |
+| **Añadir: productos** | **Editar** | **Modo oscuro** |
+| ![Productos de una sección](docs/capturas/6-productos.jpg) | ![Editar producto](docs/capturas/7-editar.jpg) | ![Modo oscuro](docs/capturas/9-oscuro.jpg) |
+
+En el ordenador:
+
+![Vista de ordenador](docs/capturas/10-ordenador.jpg)
+
+`npm run capturas` las vuelve a generar.
+
 ## Cómo se trabaja
 
 - `main`: versiones estables.
@@ -26,7 +44,7 @@ Es HTML, CSS y JavaScript sin framework ni paso de compilación.
 
 ```
 npm install
-npx playwright install chromium
+npx playwright install chromium --only-shell
 npm test
 ```
 

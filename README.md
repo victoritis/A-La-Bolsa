@@ -15,7 +15,7 @@ Lista de la compra para el móvil. El objetivo final es que todos los móviles d
 - `css/estilos.css`: diseño, colores de cada sección y modo oscuro.
 - `js/catalogo.js`: secciones, palabras clave e interpretación de cantidades.
 - `js/almacen.js`: guardado de los productos.
-- `js/ilustraciones.js`: dibujos y palabras que los activan.
+- `js/ilustraciones.js`: dibujos, color de fondo y palabras que los activan.
 - `js/app.js`: pantalla y acciones.
 
 Es HTML, CSS y JavaScript sin framework ni paso de compilación.

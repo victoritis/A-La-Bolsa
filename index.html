@@ -15,7 +15,12 @@
     <path d="M7 17h34l2 31q0 3-3 3H8q-3 0-3-3z" fill="#dcae78"/><path d="M7 17h34l.5 7h-35z" fill="#c6935a"/>
     <circle cx="18" cy="34" r="2" fill="#4a3220"/><circle cx="30" cy="34" r="2" fill="#4a3220"/><path d="M20 39q4 4 8 0" fill="none" stroke="#4a3220" stroke-width="2" stroke-linecap="round"/>
   </svg>
-  <strong>A la bolsa</strong>
+  <strong>A la<br>bolsa</strong>
+  <a id="estado" href="#cart" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.300 11h10l2.200-8H6.500"/><circle cx="9" cy="19.500" r="1.300"/><circle cx="17" cy="19.500" r="1.300"/></svg>
+    <span>En el carro<small id="avance"></small></span>
+    <b id="porcentaje"></b>
+  </a>
 </header>
 
 <main>
@@ -24,12 +29,6 @@
     <p id="count" aria-live="polite">Cargando la lista…</p>
   </div>
   <p id="msg" role="status" hidden></p>
-
-  <aside id="resumen" hidden>
-    <p id="avance"></p>
-    <div class="barra"><i id="relleno"></i></div>
-    <button id="clear" class="secundario">Terminar compra</button>
-  </aside>
 
   <section id="principal">
     <nav id="filtros" aria-label="Filtrar por sección"></nav>
@@ -41,15 +40,22 @@
     </div>
   </section>
 
+  <aside id="resumen" hidden>
+    <h2>Resumen</h2>
+    <div class="barra"><i id="relleno"></i></div>
+    <dl><dt>Por comprar</dt><dd id="rf"></dd><dt>En el carro</dt><dd id="rc"></dd></dl>
+    <button id="clear" class="principal">Terminar compra</button>
+  </aside>
+
   <section id="habituales" hidden>
     <h2>No olvides</h2>
     <div class="rapidos" data-sug="4"></div>
   </section>
-</main>
-
 <div id="pie"><button id="abrir" class="principal" disabled>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Añadir producto
 </button></div>
+</main>
+
 
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Deshacer</button></div>
 

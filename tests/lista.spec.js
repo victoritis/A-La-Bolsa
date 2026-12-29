@@ -115,7 +115,7 @@ test('filtra por sección y muestra el progreso', async ({ page }) => {
   await page.getByRole('button', { name: 'Lácteos' }).click();
   await expect(page.locator('#list li')).toHaveCount(2);
   await casilla(page, 'Leche').click();
-  await expect(page.locator('#avance')).toHaveText('1 de 4 en el carro');
+  await expect(page.locator('#avance')).toHaveText('1 de 4');
   await casilla(page, 'Huevos').click();
   await expect(page.locator('#list li')).toHaveCount(2); // sin lácteos, vuelve a «Todos»
 });
@@ -136,9 +136,24 @@ for (const colorScheme of ['light', 'dark']) test(`cabe en 360 px (${colorScheme
 
 test('las sugerencias no parten palabras en 360 px', async ({ page }) => {
   await page.getByRole('button', { name: 'Añadir producto' }).click();
-  expect(await page.evaluate(async () => (await document.fonts.load('15px Figtree')).length)).toBe(1);
+  expect(await page.evaluate(async () => (await document.fonts.load('15px Inter')).length)).toBe(1);
   const altos = await page.locator('#hoja .rapidos span:not(.dibujo)').evaluateAll(l =>
     l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), e.textContent.split(' ').length]));
   expect(altos.length).toBe(8);
   for (const [nombre, lineas, palabras] of altos) expect(lineas, nombre).toBeLessThanOrEqual(palabras);
+});
+
+test('no sugiere lo que ya está en la lista', async ({ page }) => {
+  await anadir(page, 'pan de hogaza');
+  const sugeridos = page.locator('#habituales');
+  await expect(sugeridos.getByRole('button', { name: 'Leche' })).toBeVisible();
+  await expect(sugeridos.getByRole('button', { name: 'Pan', exact: true })).toHaveCount(0);
+});
+
+test('la cabecera sigue visible y lleva al carro', async ({ page }) => {
+  await anadir(page, 'leche', 'pan', 'huevos', 'agua', 'arroz', 'tomates', 'pollo', 'café');
+  await casilla(page, 'Leche').click();
+  await page.locator('#estado').click();
+  await expect(page.locator('#cart')).toBeInViewport();
+  await expect(page.locator('#estado')).toBeInViewport();
 });

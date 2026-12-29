@@ -1,4 +1,4 @@
-// Catálogo de productos por grupo. Cada grupo tiene su sección y su imagen en catalogo.js.
+// Diccionario de productos por grupo: sirve para dar sección e imagen a lo que se escribe. No se muestra ni se sugiere.
 // Base: categorías de Open Food Facts (openfoodfacts.org), licencia ODbL 1.0, limpiadas y ampliadas a mano.
 window.PRODUCTOS = {
   fruta: `
@@ -311,7 +311,7 @@ window.PRODUCTOS = {
     hámster; Comida para tortugas; Heno; Serrín para mascotas; Toallitas para mascotas; Correa para perros; Leche para gatitos`,
 };
 
-// Marcas y otros nombres: no salen en el buscador, pero sirven para dar sección e imagen a lo que se escribe.
+// Marcas y otros nombres habituales.
 window.OTROS_NOMBRES = {
   fruta: 'Banana',
   verdura: 'Judías',

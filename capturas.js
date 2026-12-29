@@ -45,12 +45,11 @@ const PANTALLAS = {
 (async () => {
   const navegador = await chromium.launch();
   await Promise.all(Object.entries(PANTALLAS).map(async ([nombre, { ver, datos: propios = datos, ...opciones }]) => {
-    const p = await navegador.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, ...opciones });
+    const p = await navegador.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce', ...opciones });
     await p.addInitScript(simular, propios);
     await p.goto(pathToFileURL(path.join(__dirname, 'index.html')).href);
     await p.locator('#abrir:enabled').waitFor();
     await ver?.(p);
-    await p.waitForTimeout(400); // deja acabar las transiciones
     await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]));
     await p.screenshot({ path: path.join(__dirname, 'docs', 'capturas', `${nombre}.jpg`), type: 'jpeg', quality: 85 });
   }));

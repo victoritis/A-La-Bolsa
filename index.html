@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>A la bolsa</title>
-<meta name="claude:search" content="Aplicación de lista de la compra para el móvil, en español. Se añaden varios productos seguidos desde un buscador que sugiere los ya añadidos otras veces, con unidades y litros o kilos opcionales, y se confirman juntos para pasar a la cesta. Tarjetas pequeñas con ilustraciones, dos por fila, sobre fondo crema con detalles verdes. También: cesta de la compra, lista del súper, shopping list, grocery list.">
+<meta name="claude:search" content="Aplicación de lista de la compra para el móvil, en español. Se añaden varios productos seguidos desde un buscador que sugiere los ya añadidos otras veces, con unidades y litros o kilos opcionales, y se confirman juntos para pasar a la cesta. Lo comprado se selecciona y se marca tras una confirmación. Tarjetas pequeñas con ilustraciones, dos por fila, sobre fondo crema con detalles verdes. También: cesta de la compra, lista del súper, shopping list, grocery list.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="stylesheet" href="css/estilos.css">
 </head>
@@ -16,42 +16,36 @@
     <circle cx="18" cy="34" r="2" fill="#4a3220"/><circle cx="30" cy="34" r="2" fill="#4a3220"/><path d="M20 39q4 4 8 0" fill="none" stroke="#4a3220" stroke-width="2" stroke-linecap="round"/>
   </svg>
   <strong>A la<br>bolsa</strong>
-  <a id="estado" href="#cart" hidden>
+  <div id="estado" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.300 11h10l2.200-8H6.500"/><circle cx="9" cy="19.500" r="1.300"/><circle cx="17" cy="19.500" r="1.300"/></svg>
-    <span>En el carro<small id="avance"></small></span>
-    <b id="porcentaje"></b>
-  </a>
+    <span>Mi cesta<small id="total"></small></span>
+    <b id="faltan" hidden></b>
+  </div>
 </header>
 
 <main>
   <div class="titulo">
-    <h1>Lista de la compra</h1>
-    <p id="count" aria-live="polite">Cargando la lista…</p>
+    <h1>Cesta de la compra</h1>
+    <p id="count" role="status">Cargando la cesta…</p>
+    <button id="todos" hidden></button>
   </div>
   <p id="msg" role="status" hidden></p>
 
   <section id="principal">
     <nav id="filtros" class="chips" aria-label="Filtrar por sección"></nav>
-    <div id="empty" hidden><strong>No falta nada</strong>Añade lo primero que haya que comprar.</div>
+    <div id="empty" hidden><strong>Tu cesta está vacía</strong>Añade lo primero que haya que comprar.</div>
     <ul id="list" class="tarjetas"></ul>
-    <div id="cart" hidden>
-      <h2>En el carro</h2>
-      <ul id="done" class="tarjetas"></ul>
-    </div>
   </section>
 
-  <aside id="resumen" hidden>
-    <h2>Resumen</h2>
-    <div class="barra"><i id="relleno"></i></div>
-    <dl><dt>Por comprar</dt><dd id="rf"></dd><dt>En el carro</dt><dd id="rc"></dd></dl>
-    <button id="clear" class="principal">Terminar compra</button>
+  <aside id="barra">
+    <div class="resumen">
+      <h2>Resumen</h2>
+      <div class="caja"><p id="avance"></p><div class="progreso"><i id="relleno"></i></div></div>
+    </div>
+    <button id="abrir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Añadir a la cesta</span></button>
+    <button id="comprados" class="principal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span></span></button>
   </aside>
-
-<div id="pie"><button id="abrir" class="principal" disabled>
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Añadir a la cesta
-</button></div>
 </main>
-
 
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Deshacer</button></div>
 

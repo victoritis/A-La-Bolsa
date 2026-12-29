@@ -294,23 +294,67 @@ test('entiende las cantidades y secciones de versiones anteriores', async ({ pag
 });
 
 /* ---------- Cesta ---------- */
-test('pasa al carro y vuelve a la lista', async ({ page }) => {
+test('se seleccionan tocando la tarjeta y se quedan en su sitio', async ({ page }) => {
   await cargar(page);
-  await anadir(page, 'leche');
+  await anadir(page, 'leche', 'pan', 'tomates');
+  const orden = await page.locator('#list b').allTextContents();
+  await expect(boton(page, 'Marcar como comprado')).toBeHidden();
+  await page.locator('#list li', { hasText: 'Leche' }).getByText('Leche').click();
+  await expect(casilla(page, 'Leche')).toBeChecked();
+  await expect(page.locator('#faltan')).toHaveText('Faltan 2');
+  await expect(boton(page, 'Marcar como comprado')).toBeVisible();
+  await expect(boton(page, 'Añadir a la cesta')).toBeVisible();
+  expect(await page.locator('#list b').allTextContents()).toEqual(orden);
   await casilla(page, 'Leche').click();
-  await expect(page.locator('#cart')).toContainText('Leche');
-  await casilla(page, 'Leche').click();
-  await expect(page.locator('#list')).toContainText('Leche');
+  await expect(casilla(page, 'Leche')).not.toBeChecked();
+  await expect(boton(page, 'Marcar como comprado')).toBeHidden();
 });
 
-test('termina la compra y se puede deshacer', async ({ page }) => {
+test('marca como comprados tras confirmarlo, con opción de deshacer', async ({ page }) => {
   await cargar(page);
-  await anadir(page, 'quinoa');
-  await casilla(page, 'Quinoa').click();
-  await boton(page, 'Terminar compra').click();
-  await expect(page.locator('#cart')).toBeHidden();
+  await anadir(page, 'leche', '2 kg patatas', 'pan');
+  await casilla(page, 'Leche').click();
+  await casilla(page, 'Patatas').click();
+  await boton(page, 'Marcar 2 como comprados').click();
+  await expect(page.locator('#pregunta')).toContainText('Patatas y Leche saldrán de la cesta.');
+  await boton(page, 'Cancelar').click();
+  await expect(page.locator('#list li')).toHaveCount(3);
+  await boton(page, 'Marcar 2 como comprados').click();
+  await boton(page, 'Confirmar').click();
+  await expect(page.locator('#list li')).toHaveCount(1);
+  expect(await guardado(page, 'patatas')).toEqual({ name: 'Patatas', sec: 'Fruta y verdura', st: 'out', n: 1, t: expect.any(Number) });
   await boton(page, 'Deshacer').click();
-  await expect(page.locator('#cart')).toContainText('Quinoa');
+  await expect(page.locator('#list li')).toHaveCount(3);
+  await expect(casilla(page, 'Patatas')).toBeChecked();
+  expect(await guardado(page, 'patatas')).toMatchObject({ kilos: 2, n: 0 });
+  // Lo comprado se sugiere la próxima vez, sin la cantidad de antes.
+  await boton(page, 'Marcar 2 como comprados').click();
+  await boton(page, 'Confirmar').click();
+  await abrir(page);
+  expect(await sugeridos(page)).toEqual(['Patatas', 'Leche', 'Pan']);
+  await boton(page, 'Patatas').click();
+  await expect(page.locator('#fm')).toHaveValue('');
+});
+
+test('selecciona todo, o solo la sección elegida', async ({ page }) => {
+  await cargar(page);
+  await anadir(page, 'leche', 'pan', 'huevos', 'agua');
+  await boton(page, 'Lácteos').click();
+  await expect(page.locator('#list li')).toHaveCount(2);
+  await boton(page, 'Seleccionar todo').click();
+  await expect(boton(page, 'Marcar 2 como comprados')).toBeVisible();
+  await boton(page, 'Todos').click();
+  await boton(page, 'Seleccionar todo').click();
+  await expect(page.locator('#faltan')).toHaveText('Todo listo');
+  await boton(page, 'Quitar selección').click();
+  await expect(page.locator('#list li.si')).toHaveCount(0);
+  // Al vaciar una sección, vuelve a «Todos».
+  await boton(page, 'Lácteos').click();
+  await boton(page, 'Seleccionar todo').click();
+  await boton(page, 'Marcar 2 como comprados').click();
+  await boton(page, 'Confirmar').click();
+  await expect(page.locator('#list li')).toHaveCount(2);
+  await expect(boton(page, 'Todos')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('muestra dos productos por fila en tarjetas bajas', async ({ page }) => {
@@ -320,16 +364,6 @@ test('muestra dos productos por fila en tarjetas bajas', async ({ page }) => {
   expect(c[0][1]).toBe(c[1][1]);
   expect(c[0][0]).toBeLessThan(c[1][0]);
   for (const [, , alto] of c) expect(alto).toBeLessThan(75);
-});
-
-test('filtra por sección', async ({ page }) => {
-  await cargar(page);
-  await anadir(page, 'leche', 'pan', 'huevos', 'agua');
-  await boton(page, 'Lácteos').click();
-  await expect(page.locator('#list li')).toHaveCount(2);
-  await casilla(page, 'Leche').click();
-  await casilla(page, 'Huevos').click();
-  await expect(page.locator('#list li')).toHaveCount(2); // sin lácteos, vuelve a «Todos»
 });
 
 test('si no se puede guardar, vuelve atrás y avisa', async ({ page }) => {
@@ -343,13 +377,13 @@ test('si no se puede guardar, vuelve atrás y avisa', async ({ page }) => {
 
 for (const [width, sinFuente] of [[320], [360], [360, true], [768], [1280]]) test(`cabe en ${width} px${sinFuente ? ' sin la fuente' : ''}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 780 });
-  await cargar(page, { a: producto('Desengrasante limpiacristales', 'Limpieza y hogar'), b: producto('Champiñones laminados', 'Fruta y verdura', 'need', { uds: 100, kilos: 1.255 }) });
+  await cargar(page, { a: producto('Desengrasante limpiacristales', 'Limpieza y hogar'), b: producto('Champiñones laminados', 'Fruta y verdura', 'cart', { uds: 100, kilos: 1.255 }), ...Object.fromEntries([...Array(12)].map((_, i) => [i, producto(`Producto ${i}`, 'Ninguna', 'cart')])) });
   if (sinFuente) await page.addStyleTag({ content: 'body { font-family: "DejaVu Sans", Verdana, sans-serif }' }); // mientras carga la nuestra puede verse otra más ancha
-  const sobra = () => page.evaluate(() => ['html', '#anadir', '#opciones', '#ficha', '.linea + .linea'].map(s => document.querySelector(s)).map(e => e.scrollWidth - e.clientWidth));
-  expect(await sobra()).toEqual([0, 0, 0, 0, 0]);
+  const sobra = () => page.evaluate(() => ['html', '#anadir', '#opciones', '#ficha', '.linea + .linea', '#barra'].map(s => document.querySelector(s)).map(e => e.scrollWidth - e.clientWidth));
+  expect(await sobra()).toEqual([0, 0, 0, 0, 0, 0]);
   await abrir(page);
   await preparar(page, '2 paquetes de servilletas de papel extragrandes para la cena');
-  expect(await sobra()).toEqual([0, 0, 0, 0, 0]);
+  expect(await sobra()).toEqual([0, 0, 0, 0, 0, 0]);
   await boton(page, 'Desengrasante limpiacristales').click();
-  expect(await sobra()).toEqual([0, 0, 0, 0, 0]);
+  expect(await sobra()).toEqual([0, 0, 0, 0, 0, 0]);
 });

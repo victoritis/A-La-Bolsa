@@ -6,13 +6,17 @@ Lista de la compra para el móvil. El objetivo final es que todos los móviles d
 
 Al entrar se ve la cesta. «Añadir a la cesta» abre un apartado para meter varios productos seguidos: se escribe cada uno, se indican unidades y litros o kilos si hace falta y, al confirmar, pasan todos a la cesta. Solo se sugiere lo que ya se ha añadido alguna vez.
 
+En la cesta, tocar un producto lo selecciona, y «Marcar como comprados» lo saca de ella tras pedir confirmación. Los tres puntos sirven para cambiarlo o quitarlo.
+
 | Cesta | Añadir: últimos añadidos | Añadir: al escribir |
 |---|---|---|
 | ![Cesta](docs/capturas/1-cesta.jpg) | ![Últimos añadidos](docs/capturas/2-anadir.jpg) | ![Sugerencias al escribir](docs/capturas/3-buscar.jpg) |
-| **Añadir: cantidad** | **Añadir: confirmar** | **Editar** |
-| ![Unidades y litros](docs/capturas/4-cantidad.jpg) | ![Varios productos por confirmar](docs/capturas/5-confirmar.jpg) | ![Editar producto](docs/capturas/8-editar.jpg) |
-| **Cesta vacía** | **Modo oscuro** | |
-| ![Cesta vacía](docs/capturas/9-vacia.jpg) | ![Modo oscuro](docs/capturas/10-oscuro.jpg) | |
+| **Añadir: cantidad** | **Añadir: confirmar** | **Productos seleccionados** |
+| ![Unidades y litros](docs/capturas/4-cantidad.jpg) | ![Varios productos por confirmar](docs/capturas/5-confirmar.jpg) | ![Productos seleccionados](docs/capturas/6-seleccion.jpg) |
+| **Marcar como comprados** | **Editar** | **Modo oscuro** |
+| ![Confirmación](docs/capturas/7-comprados.jpg) | ![Editar producto](docs/capturas/8-editar.jpg) | ![Modo oscuro](docs/capturas/10-oscuro.jpg) |
+| **Cesta vacía** | | |
+| ![Cesta vacía](docs/capturas/9-vacia.jpg) | | |
 
 En el ordenador:
 

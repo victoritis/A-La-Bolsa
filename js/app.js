@@ -4,12 +4,20 @@ const { normalizar, clave, seccion, coincide, alPeso, interpretar } = Catalogo;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const SECS = Object.keys(SECCIONES);
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const PUNTOS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.500" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="12" cy="18.500" r="1.500"/></svg>';
 const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5'), LUPA = icono('M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M16 16l4 4');
 
 let filtro = 'Todos', deshacer = null, reloj;
 
+// Varios cambios seguidos se pintan una sola vez.
+let porPintar = false;
+const repintar = () => {
+  if (porPintar) return;
+  porPintar = true;
+  queueMicrotask(() => { porPintar = false; pintar(); reabrir(); });
+};
 const almacen = crearAlmacen({
-  alCambiar: () => { pintar(); reabrir(); },
+  alCambiar: repintar,
   alFallar: () => avisar('No se ha podido guardar. Revisa la conexión.'),
   alEstado: t => { $('msg').textContent = t; $('msg').hidden = !t; },
 });
@@ -17,7 +25,8 @@ const guardar = almacen.guardar;
 const porClave = () => new Map([...almacen.items].map(([id, x]) => [clave(x.name), [id, x]]));
 // «Otros» es de versiones anteriores: se vuelve a mirar en el diccionario.
 const secDe = x => x.sec === 'Otros' ? seccion(x.name) : SECCIONES[x.sec] ? x.sec : SIN_SECCION;
-const con = st => [...almacen.items].filter(([, x]) => x.st === st)
+const enCesta = x => x.st === 'need' || x.st === 'cart';
+const cesta = () => [...almacen.items].filter(([, x]) => enCesta(x))
   .sort(([, a], [, b]) => SECS.indexOf(secDe(a)) - SECS.indexOf(secDe(b)) || String(a.name).localeCompare(String(b.name), 'es'));
 
 /* ---------- Cantidades: uds, litros y kilos, solo las que se indiquen ---------- */
@@ -34,42 +43,59 @@ const limpio = ({ name, sec, uds, litros, kilos }) => Object.fromEntries(Object.
 // Fuera de la cesta, pero se recuerda para sugerirlo.
 const fuera = (x, veces = 0) => ({ name: x.name, sec: secDe(x), st: 'out', n: (x.n || 0) + veces, t: x.t || 0 });
 
+const productos = n => n === 1 ? '1 producto' : `${n} productos`;
+// «Leche, Pan y Huevos»; si son muchos, «Leche, Pan, Huevos, Arroz, Sal y 9 más».
+const nombres = l => new Intl.ListFormat('es').format(l.length > 6 ? [...l.slice(0, 5).map(x => x.name), `${l.length - 5} más`] : l.map(x => x.name));
+
 /* ---------- Dibujo ---------- */
 const dibujo = Dibujos.de;
 // No toca la pantalla si no hay cambios: así no se pierde una pulsación a medias.
 const escritos = new Map();
 const escribir = (id, html) => { if (escritos.get(id) !== html) { escritos.set(id, html); $(id).innerHTML = html; } };
 const chips = (accion, valores, actual) => valores.map(v => `<button data-${accion}="${v}" aria-pressed="${v === actual}">${SECCIONES[v]?.corto || v}</button>`).join('');
-// Tocar la tarjeta abre la ficha; el círculo marca.
-const tarjeta = ([id, x]) => `<li${x.st === 'cart' ? ' class="hecho"' : ''}>${dibujo(x.name, secDe(x))}
-  <button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span>${cuanto(x) ? `<small>${esc(cuanto(x))}</small>` : ''}</button>
-  <button class="tick" role="checkbox" aria-checked="${x.st === 'cart'}" data-marcar="${esc(id)}" aria-label="${esc(x.name)}"><i>${OK}</i></button></li>`;
+// Tocar la tarjeta la selecciona; los puntos abren la ficha.
+const tarjeta = ([id, x]) => `<li class="tarjeta${x.st === 'cart' ? ' si' : ''}">
+  <button class="elegir" role="checkbox" aria-checked="${x.st === 'cart'}" data-marcar="${esc(id)}"><span class="foto">${dibujo(x.name, secDe(x))}<i class="marca">${OK}</i></span><span class="texto"><b>${esc(x.name)}</b>${cuanto(x) ? `<small>${esc(cuanto(x))}</small>` : ''}</span></button>
+  <button class="puntos" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}">${PUNTOS}</button></li>`;
+
+const visibles = l => l.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro);
+const marcado = ([, x]) => x.st === 'cart';
 
 function pintar() {
   if (!almacen.listo) return;
   const foco = Object.entries(document.activeElement?.dataset || {})[0];
-  const faltan = con('need'), carro = con('cart'), total = faltan.length + carro.length;
-  const presentes = SECS.filter(s => faltan.some(([, x]) => secDe(x) === s));
+  const l = cesta(), total = l.length, listos = l.filter(marcado).length;
+  const presentes = SECS.filter(s => l.some(([, x]) => secDe(x) === s));
   if (!presentes.includes(filtro)) filtro = 'Todos';
 
-  $('abrir').disabled = false;
-  $('count').textContent = !total ? 'La lista está vacía' : !faltan.length ? 'Ya está todo en el carro' : faltan.length === 1 ? 'Falta 1 producto' : `Faltan ${faltan.length} productos`;
-  $('resumen').hidden = !carro.length;
-  const hecho = total ? Math.round(carro.length / total * 100) : 0;
   $('estado').hidden = !total;
-  $('avance').textContent = `${carro.length} de ${total}`;
-  $('porcentaje').textContent = `${hecho} %`;
-  $('relleno').style.width = `${hecho}%`;
-  $('rf').textContent = faltan.length;
-  $('rc').textContent = carro.length;
+  $('total').textContent = productos(total);
+  $('faltan').hidden = !listos;
+  $('faltan').textContent = listos === total ? 'Todo listo' : `Faltan ${total - listos}`;
+  $('count').textContent = !total ? 'No hay nada pendiente' : 'Toca lo que vayas comprando';
+  $('todos').hidden = !total;
+  $('todos').textContent = visibles(l).every(marcado) ? 'Quitar selección' : 'Seleccionar todo';
   $('filtros').hidden = presentes.length < 2;
   escribir('filtros', chips('filtro', ['Todos', ...presentes], filtro));
-  escribir('list', faltan.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro).map(tarjeta).join(''));
-  escribir('done', carro.map(tarjeta).join(''));
-  $('cart').hidden = !carro.length;
+  escribir('list', visibles(l).map(tarjeta).join(''));
   $('empty').hidden = total > 0;
+  $('abrir').disabled = false;
+  $('barra').className = listos ? 'con' : '';
+  $('comprados').hidden = !listos;
+  $('comprados').lastElementChild.textContent = listos === 1 ? 'Marcar como comprado' : `Marcar ${listos} como comprados`;
+  $('avance').innerHTML = `Llevas <b>${listos}</b> de ${total}`;
+  $('relleno').style.width = `${total ? listos / total * 100 : 0}%`;
   pintarAnadir();
   if (foco) document.querySelector(`[data-${foco[0]}="${CSS.escape(foco[1])}"]`)?.focus({ preventScroll: true });
+}
+
+// Salen de la cesta, tras confirmarlo.
+async function comprar() {
+  const l = cesta().filter(marcado), n = l.length;
+  const r = await preguntar(n === 1 ? '¿Marcar como comprado?' : `¿Marcar ${n} productos como comprados?`, `${nombres(l.map(([, x]) => x))} ${n === 1 ? 'saldrá' : 'saldrán'} de la cesta.`, 'Confirmar');
+  if (r !== 'si') return;
+  l.forEach(([id, x]) => guardar(id, fuera(x, 1)));
+  avisar(n === 1 ? '1 producto comprado' : `${n} productos comprados`, () => l.forEach(([id, x]) => guardar(id, x)));
 }
 
 function avisar(texto, alDeshacer) {
@@ -94,8 +120,6 @@ const preguntar = (titulo, texto, si, no = 'Cancelar') => new Promise(alCerrar =
 /* ---------- Apartado «Añadir»: se preparan varios productos y pasan juntos a la cesta ---------- */
 const porConfirmar = new Map(); // clave → { name, sec, uds, litros, kilos }
 let historia = []; // ids de lo añadido otras veces, lo más reciente primero
-const productos = n => n === 1 ? '1 producto' : `${n} productos`;
-const nombres = l => new Intl.ListFormat('es').format(l.map(x => x.name));
 
 // Lo que falta por confirmar se recuerda en el móvil, por si se cierra la página a medias.
 try { for (const p of JSON.parse(localStorage.getItem('porConfirmar')) || []) if (p?.name) porConfirmar.set(clave(p.name), p); } catch {}
@@ -108,7 +132,6 @@ function recordarBorrador() {
 function pintarAnadir() {
   if (!$('anadir').open) return;
   const texto = $('nuevo').value, p = interpretar(texto), mios = porClave();
-  const enCesta = x => x.st === 'need' || x.st === 'cart';
   const opcion = x => {
     const listo = porConfirmar.get(clave(x.name)), y = listo || x, ya = !listo && enCesta(x);
     const nota = cuanto(y) || (listo ? 'Por añadir' : ya ? 'En la cesta' : '');
@@ -273,7 +296,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) for (const [k, v] of Object.entries(b.dataset)) ACCIONES[k]?.(v, b.dataset);
 });
-$('estado').onclick = e => { e.preventDefault(); ($('cart').hidden ? $('principal') : $('cart')).scrollIntoView({ block: 'start' }); };
+$('comprados').onclick = comprar;
+$('todos').onclick = () => {
+  const l = visibles(cesta()), st = l.every(marcado) ? 'need' : 'cart';
+  for (const [id, x] of l) if (x.st !== st) guardar(id, { ...x, st });
+};
 $('abrir').onclick = abrirAnadir;
 $('volver').onclick = volver;
 $('anadir').oncancel = e => { e.preventDefault(); volver(); };
@@ -294,11 +321,6 @@ addEventListener('resize', teclado);
 $('confirmar').onclick = confirmar;
 $('psi').onclick = () => $('pregunta').close('si');
 $('pno').onclick = () => $('pregunta').close('no');
-$('clear').onclick = () => {
-  const c = con('cart');
-  c.forEach(([id, x]) => guardar(id, fuera(x, 1)));
-  avisar('Compra terminada', () => c.forEach(([id, x]) => guardar(id, x)));
-};
 $('undo').onclick = () => { $('toast').hidden = true; deshacer?.(); };
 
 /* ---------- Conserva lo que se está haciendo si la página se actualiza ---------- */

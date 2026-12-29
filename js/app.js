@@ -3,12 +3,12 @@ const $ = id => document.getElementById(id);
 const { normalizar, clave, seccion, buscar, interpretar, cambiarCantidad } = Catalogo;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const SECS = Object.keys(SECCIONES);
-const BASICOS = ['Leche', 'Pan', 'Huevos', 'Tomates', 'Plátanos', 'Yogures', 'Pollo', 'Arroz', 'Aceite de oliva', 'Papel higiénico'];
+const BASICOS = ['Leche', 'Pan', 'Huevos', 'Tomates', 'Plátanos', 'Yogures', 'Pollo', 'Arroz', 'Aceite de oliva', 'Papel higiénico', 'Manzanas', 'Patatas', 'Cebollas', 'Queso', 'Macarrones', 'Café', 'Agua', 'Detergente'];
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5'), ABAJO = icono('M6 9l6 6 6-6');
 
 const RECIENTES = 'Recientes';
-let filtro = 'Todos', pestana = RECIENTES, grupo = null, recientes = [], editando = null, deshacer = null, reloj;
+let filtro = 'Todos', pestana = RECIENTES, grupo = null, recientes = [], seccionAuto, editando = null, deshacer = null, reloj;
 
 const almacen = crearAlmacen({
   alCambiar: () => { pintar(); reabrir(); },
@@ -66,8 +66,9 @@ function sugerir() {
   const comprados = con('out').map(([, x]) => x).filter(x => x.n).sort((a, b) => b.n - a.n).map(x => x.name);
   const nombres = [...new Map([...comprados, ...BASICOS].map(n => [clave(n), n])).values()]
     .filter(n => !enLista.some(l => l.startsWith(`${clave(n)} `))).slice(0, 4);
+  const mios = porClave(), sec = n => { const x = mios.get(clave(n)); return x ? secDe(x[1]) : seccion(n); };
   $('habituales').hidden = !nombres.length;
-  escribir('sugeridos', nombres.map(n => `<button data-rapido="${esc(n)}">${dibujo(n, seccion(n))}<span>${esc(n)}</span>${MAS}</button>`).join(''));
+  escribir('sugeridos', nombres.map(n => `<button data-rapido="${esc(n)}">${dibujo(n, sec(n))}<span>${esc(n)}</span>${MAS}</button>`).join(''));
 }
 
 /* ---------- Panel «Añadir» ---------- */
@@ -80,7 +81,7 @@ function pintarHoja() {
   const mios = porClave(), p = interpretar($('nuevo').value);
   const renglon = (name, clase = '', titulo = name) => {
     const [, x] = mios.get(clave(name)) || [], si = x?.st === 'need';
-    const detalle = p?.qty || (si && x.qty);
+    const detalle = p?.qty || (si ? x.qty : x?.st === 'cart' && 'en el carro');
     return `<button class="renglon ${clase}" aria-pressed="${si}" data-poner="${esc(name)}">${dibujo(name, x ? secDe(x) : seccion(name))}<span>${esc(titulo)}${detalle ? ` <small>${esc(detalle)}</small>` : ''}</span><i>${si ? OK : MAS}</i></button>`;
   };
   const lista = (nombres, clase) => nombres.map(n => renglon(n, clase)).join('');
@@ -91,7 +92,7 @@ function pintarHoja() {
     html = (exacto ? '' : renglon(p.name, '', `Añadir «${p.name}»`)) + lista(hallados.slice(0, 40));
   } else if (pestana === RECIENTES) {
     const nombres = recientes.map(id => almacen.items.get(id)?.name).filter(Boolean);
-    const yaSalen = new Set(nombres.map(clave)), basicos = BASICOS.filter(n => !yaSalen.has(clave(n)));
+    const yaSalen = new Set(nombres.map(clave)), basicos = BASICOS.filter(n => !yaSalen.has(clave(n))).slice(0, 10);
     html = (nombres.length ? `<h3>Últimos añadidos</h3>${lista(nombres)}` : '')
       + (nombres.length < 8 && basicos.length ? `<h3>Lo más habitual</h3>${lista(basicos)}` : '');
   } else {
@@ -121,6 +122,7 @@ function avisar(texto, alDeshacer) {
 /* ---------- Acciones ---------- */
 function anadir({ name, qty }) {
   const igual = porClave().get(clave(name)), t = Date.now();
+  if (!igual || filtro !== secDe(igual[1])) filtro = 'Todos'; // que se vea lo que se acaba de añadir
   if (igual) {
     const [id, x] = igual;
     if (x.st === 'need' && (!qty || qty === x.qty)) return avisar(`${x.name} ya está`);
@@ -157,6 +159,8 @@ function abrirEdicion(id, valores) {
   if (!x) return;
   editando = id;
   [$('en').value, $('eq').value, $('es').value] = valores || [x.name, x.qty || '', secDe(x)];
+  $('en').setCustomValidity('');
+  seccionAuto = $('es').value === seccion($('en').value);
   pasos();
   $('dlg').showModal();
   recordar();
@@ -189,7 +193,13 @@ document.addEventListener('click', e => {
 });
 $('estado').onclick = e => { e.preventDefault(); ($('cart').hidden ? $('principal') : $('cart')).scrollIntoView({ block: 'start' }); };
 $('abrir').onclick = abrirHoja;
-$('add').onsubmit = e => { e.preventDefault(); const p = almacen.listo && interpretar($('nuevo').value); if (p) anadir(p); vaciarCampo(); };
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const p = interpretar($('nuevo').value);
+  if (!p) return $('nuevo').value.trim() && avisar('Falta el producto');
+  anadir(p);
+  vaciarCampo();
+};
 $('nuevo').oninput = () => { $('aviso').textContent = ''; $('opciones').scrollTop = 0; pintarHoja(); recordar(); };
 $('clear').onclick = () => {
   const c = con('cart');
@@ -198,12 +208,21 @@ $('clear').onclick = () => {
 };
 $('undo').onclick = () => { $('toast').hidden = true; deshacer?.(); };
 $('es').innerHTML = [SIN_SECCION, ...SECS.slice(0, -1)].map(s => `<option>${s}</option>`).join('');
+$('es').onchange = () => { seccionAuto = false; };
+// Mientras no se elija una sección a mano, sigue al nombre.
+$('en').oninput = () => { $('en').setCustomValidity(''); if (seccionAuto) $('es').value = seccion($('en').value); };
 $('ef').oninput = () => { pasos(); recordar(); };
 $('ef').onsubmit = e => {
   e.preventDefault();
   const x = almacen.items.get(editando), name = $('en').value.trim();
   if (!name) return;
-  if (x) guardar(editando, { ...x, name, qty: $('eq').value.trim(), sec: $('es').value });
+  const igual = [...almacen.items].find(([id, y]) => id !== editando && clave(y.name) === clave(name));
+  if (igual && igual[1].st !== 'out') {
+    $('en').setCustomValidity(`${igual[1].name} ya está en la lista`);
+    return $('en').reportValidity();
+  }
+  if (igual) guardar(igual[0], null);
+  if (x) guardar(editando, { ...x, name, qty: $('eq').value.trim(), sec: $('es').value, n: Math.max(x.n || 0, igual?.[1].n || 0) });
   $('dlg').close();
 };
 $('del').onclick = () => {

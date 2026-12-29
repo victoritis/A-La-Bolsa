@@ -1,6 +1,11 @@
 {
   "name": "a-la-bolsa",
   "private": true,
-  "scripts": { "test": "playwright test" },
-  "devDependencies": { "@playwright/test": "1.63.0" }
+  "scripts": {
+    "test": "playwright test",
+    "capturas": "node capturas.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
 }

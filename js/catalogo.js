@@ -29,7 +29,7 @@ window.Catalogo = (() => {
     const p = normalizar(nombre).split(' ').filter(Boolean), r = p.filter(x => !ENLACES.has(x));
     return (r.length ? r : p).map(raiz);
   };
-  const clave = nombre => raices(nombre).join(' ');
+  const clave = nombre => raices(nombre).join(' ') || String(nombre).trim().toLowerCase();
 
   const seccionDe = {};
   for (const [s, { grupos }] of Object.entries(SECCIONES)) for (const g in grupos) seccionDe[g] = s;
@@ -79,7 +79,7 @@ window.Catalogo = (() => {
   const puntuar = (texto, q) => {
     const pal = texto.split(' ');
     if (!q.every(b => pal.some(p => p.startsWith(b)))) return null;
-    return (raiz(pal[0]) === raiz(q[0]) ? 0 : pal[0].startsWith(q[0]) ? 100 : 200) + texto.length;
+    return (pal[0] === q[0] || (q[0].length > 3 && raiz(pal[0]) === raiz(q[0])) ? 0 : pal[0].startsWith(q[0]) ? 100 : 200) + texto.length / 2;
   };
   const buscar = (consulta, propios = []) => {
     // «limones» encuentra «Limón» y al revés.
@@ -88,17 +88,38 @@ window.Catalogo = (() => {
     const hallados = new Map();
     const mirar = (name, texto, ventaja) => { const n = puntuar(texto, q), c = clave(name); if (n !== null && !hallados.has(c)) hallados.set(c, [n - ventaja, name]); };
     for (const name of propios) mirar(name, normalizar(name), 50);
-    for (const p of productos) mirar(p.name, p.texto, -p.orden / 5);
+    for (const p of productos) mirar(p.name, p.texto, -p.orden / 2);
     return [...hallados.values()].sort((a, b) => a[0] - b[0]).map(([, name]) => name);
   };
 
-  // «2 kg patatas» → { name: 'Patatas', qty: '2 kg' }; «leche x6» → { name: 'Leche', qty: '6' }
+  // Cantidades en palabras, traducidas a cifras: «medio kilo de» → «0,5 kilo de».
+  const NUMEROS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12 };
+  const PALABRAS = [
+    [/^cuarto y mitad /i, '375 g '],
+    [/^(un )?cuarto de kilo /i, '250 g '],
+    [/^tres cuartos de kilo /i, '750 g '],
+    [/^(?:un )?(kilo|litro) y medio /i, '1,5 $1 '],
+    [/^medi[oa] /i, '0,5 '],
+    [new RegExp(`^(${Object.keys(NUMEROS).join('|')}) `, 'i'), (_, n) => NUMEROS[n.toLowerCase()] + ' '],
+  ];
+  const MEDIDAS = 'kilos?|kg|gramos|gr|g|litros?|l|ml|cl|docenas?', ENVASADO = 'paquetes?|botes?|latas?|botellas?|cajas?|bolsas?|packs?|bricks?|briks?|barras?|manojos?|tarrinas?|bandejas?';
+  const ABREVIATURA = [[/^kilos?$/i, 'kg'], [/^(gramos|gr)$/i, 'g'], [/^litros?$/i, 'l']];
+  const CANTIDAD = new RegExp(`^(\\d+(?:[.,/]\\d+)?)(?:\\s*(${MEDIDAS}|${ENVASADO}|x)\\.?)?\\s+(?:de\\s+)?(\\D.*)$`, 'i');
+
+  // «2 kg patatas» → { name: 'Patatas', qty: '2 kg' }; «leche x6» → { name: 'Leche', qty: '6' }. Sin producto, null.
   const interpretar = texto => {
     let t = texto.replace(/\s+/g, ' ').trim(), qty = '', m;
-    if ((m = t.match(/^(\d+(?:[.,/]\d+)?)(?:\s*(kilos?|kg|gramos|gr|g|litros?|l|ml|cl|paquetes?|botes?|latas?|botellas?|cajas?|bolsas?|docenas?|packs?|bricks?|barras?))?\s+(?:de\s+)?(\D.*)$/i))) {
-      qty = m[1] + (m[2] ? ' ' + m[2] : ''); t = m[3];
+    if (!porClave.get(clave(t))?.name) for (const [de, a] of PALABRAS) if (de.test(t + ' ')) { t = (t + ' ').replace(de, a).trim(); break; }
+    if ((m = t.match(CANTIDAD))) {
+      let [, n, unidad = '', resto] = m;
+      if (unidad.toLowerCase() === 'x') unidad = '';
+      if (n.includes('/')) { const [a, b] = n.split('/'); if (+b) n = String(Math.round(a / b * 100) / 100).replace('.', ','); }
+      if (/^docenas?$/i.test(unidad)) { n = String(parseFloat(n.replace(',', '.')) * 12); unidad = ''; }
+      for (const [de, a] of ABREVIATURA) unidad = unidad.replace(de, a);
+      qty = unidad ? `${n} ${unidad}` : n === '1' ? '' : n;
+      t = resto;
     } else if ((m = t.match(/^(.+?)\s+x\s?(\d+)$/i))) { t = m[1]; qty = m[2]; }
-    if (!t) return null;
+    if (!t || new RegExp(`^(\\d+(?:[.,/]\\d+)?\\s*)?(${MEDIDAS})?( de)?$`, 'i').test(t)) return null;
     // Si solo faltan tildes, se escribe como en el catálogo.
     const p = porClave.get(clave(t));
     return { name: p?.name && p.texto === normalizar(t) ? p.name : t[0].toUpperCase() + t.slice(1), qty };

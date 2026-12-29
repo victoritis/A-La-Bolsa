@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`
 const SECS = Object.keys(SECCIONES);
 const BASICOS = ['Leche', 'Pan', 'Huevos', 'Tomates', 'Plátanos', 'Yogures', 'Pollo', 'Arroz', 'Aceite de oliva', 'Papel higiénico'];
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const MAS = icono('M12 5v14M5 12h14'), MENOS = icono('M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5'), LAPIZ = icono('M4 20l1-5L16 4l4 4L9 19z');
+const MAS = icono('M12 5v14M5 12h14'), MENOS = icono('M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5');
 
 let filtro = 'Todos', editando = null, deshacer = null, reloj;
 
@@ -20,27 +20,29 @@ const con = st => [...almacen.items].filter(([, x]) => x.st === st)
   .sort(([, a], [, b]) => SECS.indexOf(secDe(a)) - SECS.indexOf(secDe(b)) || String(a.name).localeCompare(String(b.name), 'es'));
 
 /* ---------- Dibujo ---------- */
-// Sin ilustración conocida, se muestra la inicial.
+// Se añade un contorno oscuro para que todas parezcan de la misma mano. Sin ilustración conocida, se muestra la inicial.
+const BORDE = '<filter id="borde" x="-5%" y="-5%" width="110%" height="110%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d"/><feFlood flood-color="#4a3426"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+const imagenes = {};
+const imagen = i => imagenes[i] ??= `<img alt="" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-5 -5 138 138">${BORDE}<g filter="url(#borde)">${ILUSTRACIONES[i].dibujo}</g></svg>`)}">`;
 const dibujo = (name, sec) => {
   const i = ilustracion(name);
-  const dentro = i
-    ? `<img alt="" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${ILUSTRACIONES[i].dibujo}</svg>`)}">`
-    : esc([...String(name)][0]);
-  return `<span class="dibujo ${SECCIONES[sec].clave}" aria-hidden="true">${dentro}</span>`;
+  return i
+    ? `<span class="dibujo f-${ILUSTRACIONES[i].fondo}" aria-hidden="true">${imagen(i)}</span>`
+    : `<span class="dibujo inicial ${SECCIONES[sec].clave}" aria-hidden="true">${esc([...String(name)][0])}</span>`;
 };
 const etiqueta = sec => `<span class="etiqueta ${SECCIONES[sec].clave}">${SECCIONES[sec].corto}</span>`;
-const editar = (id, x) => `<button class="editar" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}">${LAPIZ}</button>`;
+// El dibujo y el nombre abren la edición; el círculo marca.
+const detalle = (id, x) => `<button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span></button>`;
+const marca = (id, x, si) => `<button class="tick" role="checkbox" aria-checked="${si}" data-marcar="${esc(id)}" aria-label="${esc(x.name)}"><i>${OK}</i></button>`;
 
 const pasos = (id, x) => {
   const menos = cambiarCantidad(x.qty, -1), mas = cambiarCantidad(x.qty, 1);
   if (mas === null) return `<div class="pasos libre"><b>${esc(x.qty)}</b></div>`;
   return `<div class="pasos"><button data-menos="${esc(id)}" aria-label="Quitar cantidad de ${esc(x.name)}"${menos === null ? ' disabled' : ''}>${MENOS}</button><b>${esc(x.qty || '1')}</b><button data-mas="${esc(id)}" aria-label="Añadir cantidad de ${esc(x.name)}">${MAS}</button></div>`;
 };
-const tarjeta = ([id, x]) => `<li>${dibujo(x.name, secDe(x))}
-  <button class="tick" role="checkbox" aria-checked="false" data-marcar="${esc(id)}"><span>${esc(x.name)}</span><i>${OK}</i></button>
-  <div class="fila">${pasos(id, x)}${etiqueta(secDe(x))}${editar(id, x)}</div></li>`;
-const enCarro = ([id, x]) => `<li>${dibujo(x.name, secDe(x))}
-  <button class="tick" role="checkbox" aria-checked="true" data-marcar="${esc(id)}"><span>${esc(x.name)}</span>${x.qty ? `<small>${esc(x.qty)}</small>` : ''}<i>${OK}</i></button>${editar(id, x)}</li>`;
+const tarjeta = ([id, x]) => `<li>${dibujo(x.name, secDe(x))}${detalle(id, x)}${marca(id, x, false)}
+  <div class="fila">${pasos(id, x)}${etiqueta(secDe(x))}</div></li>`;
+const enCarro = ([id, x]) => `<li>${dibujo(x.name, secDe(x))}${detalle(id, x)}<small>${esc(x.qty)}</small>${marca(id, x, true)}</li>`;
 
 function pintar() {
   if (!almacen.listo) return;
@@ -52,8 +54,13 @@ function pintar() {
   $('abrir').disabled = false;
   $('count').textContent = !total ? 'La lista está vacía' : !faltan.length ? 'Ya está todo en el carro' : faltan.length === 1 ? 'Falta 1 producto' : `Faltan ${faltan.length} productos`;
   $('resumen').hidden = !carro.length;
-  $('avance').textContent = `${carro.length} de ${total} en el carro`;
-  $('relleno').style.width = `${total ? carro.length / total * 100 : 0}%`;
+  const hecho = total ? Math.round(carro.length / total * 100) : 0;
+  $('estado').hidden = !total;
+  $('avance').textContent = `${carro.length} de ${total}`;
+  $('porcentaje').textContent = `${hecho} %`;
+  $('relleno').style.width = `${hecho}%`;
+  $('rf').textContent = faltan.length;
+  $('rc').textContent = carro.length;
   $('filtros').hidden = presentes.length < 2;
   $('filtros').innerHTML = ['Todos', ...presentes].map(s => `<button data-filtro="${s}" aria-pressed="${s === filtro}">${SECCIONES[s]?.corto || s}</button>`).join('');
   $('list').innerHTML = faltan.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro).map(tarjeta).join('');
@@ -66,11 +73,12 @@ function pintar() {
 
 function sugerir() {
   const q = normalizar($('nuevo').value);
-  const enLista = new Set([...con('need'), ...con('cart')].map(([, x]) => normalizar(x.name)));
+  // «Pan» no se sugiere si ya está «Pan de hogaza».
+  const enLista = [...con('need'), ...con('cart')].map(([, x]) => `${normalizar(x.name)} `);
   const comprados = con('out').map(([, x]) => x).sort((a, b) => (b.n || 0) - (a.n || 0));
   const conocidos = new Set(comprados.map(x => normalizar(x.name)));
   const todos = [...comprados, ...BASICOS.filter(b => !conocidos.has(normalizar(b))).map(name => ({ name, sec: seccion(name) }))]
-    .filter(x => !enLista.has(normalizar(x.name)));
+    .filter(x => !enLista.some(n => n.startsWith(`${normalizar(x.name)} `)));
   const html = l => l.map(x => `<button data-rapido="${esc(x.name)}">${dibujo(x.name, secDe(x))}<span>${esc(x.name)}</span>${MAS}</button>`).join('');
   $('habituales').hidden = !todos.length;
   for (const caja of document.querySelectorAll('[data-sug]')) {
@@ -141,6 +149,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) for (const [k, v] of Object.entries(b.dataset)) ACCIONES[k]?.(v);
 });
+$('estado').onclick = e => { e.preventDefault(); ($('cart').hidden ? $('principal') : $('cart')).scrollIntoView({ block: 'start' }); };
 $('abrir').onclick = abrirHoja;
 $('add').onsubmit = e => { e.preventDefault(); anadir($('nuevo').value); vaciarCampo(); $('nuevo').focus(); };
 $('nuevo').oninput = () => { $('aviso').textContent = ''; sugerir(); recordar(); };

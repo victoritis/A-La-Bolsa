@@ -59,8 +59,8 @@ window.PRODUCTOS = {
     fraîche; Kéfir; Leche fermentada; Bebida de arroz con vainilla; Bebida de soja con café; Bebida de soja con vainilla; Margarina con sal; Margarina sin
     sal; Nata; Nata sin lactosa`,
   yogur: `
-    Yogures; Yogures naturales; Yogur natural; Yogur griego; Yogures de fresa; Yogures de limón; Yogures de frutas; Yogures de coco; Yogures de vainilla;
-    Yogures desnatados; Yogures sin lactosa; Yogures de soja; Yogures proteicos; Yogures bífidus; Yogures para niños; Yogur líquido; Yogur bebible; Skyr;
+    Yogures; Yogures naturales; Yogur griego; Yogures de fresa; Yogures de limón; Yogures de frutas; Yogures de coco; Yogures de vainilla; Yogures
+    desnatados; Yogures sin lactosa; Yogures de soja; Yogures proteicos; Yogures bífidus; Yogures para niños; Yogur líquido; Yogur bebible; Skyr;
     Natillas; Natillas de chocolate; Natillas de vainilla; Flan; Flan de huevo; Flan de vainilla; Cuajada; Arroz con leche; Crema catalana; Mousse de
     chocolate; Mousse de limón; Gelatina; Panna cotta; Copa de chocolate y nata; Pudin; Pudin proteico; Petit suisse; Postres lácteos; Postres de soja;
     Tiramisú; Natillas con galleta; Postre de chocolate; Postre lácteo con chocolate; Yogures bajos en grasa; Yogures con albaricoque; Yogures con
@@ -121,14 +121,14 @@ window.PRODUCTOS = {
     Chocolatinas; Bombones; Trufas de chocolate; Huevos de chocolate; Monedas de chocolate; Caramelos; Caramelos sin azúcar; Caramelos para la tos;
     Chicles; Gominolas; Golosinas; Chucherías; Regaliz; Piruletas; Nubes; Turrón; Turrón de Jijona; Turrón de Alicante; Turrón de chocolate; Turrón de
     yema; Mazapán; Polvorones; Mantecados; Roscos de vino; Peladillas; Fruta escarchada; Melocotón en almíbar; Piña en almíbar; Cerezas en almíbar; Fideos
-    de chocolate; Virutas de colores; Colorante alimentario; Esencia de vainilla; Cobertura de chocolate; Flan en polvo; Gelatina en polvo; Conos para
-    helado; Albaricoques en almíbar; Alfajores; Almendras garrapiñadas; Almendras recubiertas de chocolate; Avellanas garrapiñadas; Cacahuetes
-    garrapiñados; Castañas en almíbar; Chocolate con leche y almendras; Chocolate con leche y avellanas; Chocolate negro con almendras; Chocolate negro
-    con avellanas; Chocolate negro con jengibre; Chocolate negro con naranja; Chocolate negro con pistachos; Chocolate negro con sal; Chocolate negro
-    extra fino; Chocolate relleno; Cookies; Cookies con chocolate; Ensaladas de frutas en almíbar; Frutas confitadas; Frutas en almíbar; Galletas con
-    nueces; Galletas crujientes; Galletas de chocolate blanco; Galletas de chocolate con leche; Galletas de frutas; Galletas rellenas de fruta; Huevos de
-    chocolate rellenos; Ositos de gominola; Pan de higos; Pasas recubiertas de chocolate; Peras en almíbar; Turrón blando de almendras; Turrón de
-    almendras; Turrón de coco; Turrón de guirlache; Turrón de nata y nueces; Turrón de yema tostada; Turrón duro de almendras`,
+    de chocolate; Virutas de colores; Colorante alimentario; Esencia de vainilla; Cobertura de chocolate; Flan en polvo; Gelatina en polvo; Albaricoques
+    en almíbar; Alfajores; Almendras garrapiñadas; Almendras recubiertas de chocolate; Avellanas garrapiñadas; Cacahuetes garrapiñados; Castañas en
+    almíbar; Chocolate con leche y almendras; Chocolate con leche y avellanas; Chocolate negro con almendras; Chocolate negro con avellanas; Chocolate
+    negro con jengibre; Chocolate negro con naranja; Chocolate negro con pistachos; Chocolate negro con sal; Chocolate negro extra fino; Chocolate
+    relleno; Cookies; Cookies con chocolate; Ensaladas de frutas en almíbar; Frutas confitadas; Frutas en almíbar; Galletas con nueces; Galletas
+    crujientes; Galletas de chocolate blanco; Galletas de chocolate con leche; Galletas de frutas; Galletas rellenas de fruta; Huevos de chocolate
+    rellenos; Ositos de gominola; Pan de higos; Pasas recubiertas de chocolate; Peras en almíbar; Turrón blando de almendras; Turrón de almendras; Turrón
+    de coco; Turrón de guirlache; Turrón de nata y nueces; Turrón de yema tostada; Turrón duro de almendras`,
   aperitivo: `
     Patatas fritas; Patatas fritas onduladas; Patatas fritas jamón; Patatas fritas light; Nachos; Doritos; Ganchitos; Gusanitos; Cortezas de cerdo;
     Palomitas; Palomitas para microondas; Maíz tostado; Kikos; Pipas; Pipas de girasol; Pipas de calabaza; Pipas peladas; Frutos secos; Frutos secos
@@ -168,7 +168,7 @@ window.PRODUCTOS = {
     Cocido en lata; Magro de cerdo en lata; Conservas; Brotes de soja en conserva; Leche de coco para cocinar; Aceitunas deshuesadas; Aceitunas
     hojiblanca; Aceitunas negras deshuesadas; Aceitunas rellenas; Aceitunas verdes deshuesadas; Aceitunas verdes rellenas; Aceitunas verdes rellenas de
     limón; Acelgas en conserva; Ajos encurtidos; Atún en aceite; Berenjenas encurtidas; Brotes de bambú; Champiñones en conserva; Champiñones laminados en
-    conserva; Coles de bruselas en conserva; Coliflor en conserva; Espárragos blancos en conserva; Espárragos verdes en conserva; Espinacas en conserva;
+    conserva; Coles de Bruselas en conserva; Coliflor en conserva; Espárragos blancos en conserva; Espárragos verdes en conserva; Espinacas en conserva;
     Frutas en conserva; Guindillas encurtidas; Guisantes en conserva; Guisantes y zanahorias en conserva; Jengibre encurtido; Legumbres en conserva; Maíz
     en conserva; Patatas en conserva; Pepinos encurtidos; Pimientos encurtidos; Pimientos rojos en conserva; Piña en conserva en zumo; Puerros en
     conserva; Remolacha encurtida; Sardinas en aceite de girasol; Sardinas en aceite de oliva; Sardinas en conserva; Setas shiitake en conserva; Sopa en
@@ -251,7 +251,7 @@ window.PRODUCTOS = {
     stracciatella; Tarrina de helado; Barra de helado; Bombones helados; Conos de helado; Polos; Sándwiches de helado; Sorbete de limón; Yogur helado;
     Tarta helada de chocolate; Arroz tres delicias congelado; Tortilla de patatas congelada; Congelados; Acelgas congeladas; Ajos tiernos congelados; Ajos
     troceados congelados; Albahaca congelada; Arándanos congelados; Aros de cebolla empanados; Arroz con vegetales congelados; Arroz precocido congelado;
-    Berenjenas congeladas; Castañas congeladas; Cebollino congelado; Champiñones congelados; Coles de bruselas congeladas; Eneldo congelado; Espárragos
+    Berenjenas congeladas; Castañas congeladas; Cebollino congelado; Champiñones congelados; Coles de Bruselas congeladas; Eneldo congelado; Espárragos
     blancos congelados; Espárragos congelados; Espárragos verdes congelados; Falafel congelado; Frambuesas congeladas; Frutas del bosque congeladas;
     Frutas tropicales congeladas; Granizado; Granizado de café; Granizado de fresa; Granizado de horchata de chufa; Granizado de naranja; Guisantes verdes
     congelados; Helado con leche vegetal; Helado de mochi; Helado de palo de chocolate; Helado de vainilla y almendras; Helado de vainilla y macadamia;
@@ -326,7 +326,7 @@ window.OTROS_NOMBRES = {
   cafe: 'Cacao; Nescafé; Nespresso; Dolce Gusto; Marcilla; ColaCao; Cola Cao; Nesquik',
   desayuno: 'Nutella; Nocilla; Corn flakes; Chocapic; Special K',
   dulce: 'Oreo; Chips Ahoy; Príncipe; Digestive; KitKat; Kinder; Conguitos; Lacasitos; Milka; Filipinos; Nestlé postres; Tosta Rica',
-  aperitivo: 'Pringles; Ruffles; Lays; Cheetos; Fritos; Pelotazos',
+  aperitivo: 'Pringles; Ruffles; Lays; Cheetos; Pelotazos',
   yogur: 'Danone; Actimel; Activia; Danonino; Danet; Oikos',
   leche: 'Puleva; Asturiana; Pascual; Central Lechera; Oatly; Tulipán',
   queso: 'Philadelphia; Babybel; La vaca que ríe; Caserío; El Caserío',

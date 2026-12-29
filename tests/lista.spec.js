@@ -59,8 +59,7 @@ for (const [texto, name, qty, sec] of [
 });
 
 test('no duplica un producto que ya está', async ({ page }) => {
-  await anadir(page, 'Plátanos');
-  await anadir(page, 'platanos');
+  await anadir(page, 'Plátanos', 'platanos', 'plátano');
   await expect(page.getByRole('checkbox')).toHaveCount(1);
 });
 
@@ -102,9 +101,9 @@ test('termina la compra, deshace y sugiere lo comprado', async ({ page }) => {
 test('el catálogo es amplio y cada producto queda en su sección', async ({ page }) => {
   const r = await page.evaluate(() => ({
     total: Catalogo.productos.length,
-    repetidos: Catalogo.productos.length - new Set(Catalogo.productos.map(p => p.texto)).size,
+    repetidos: Catalogo.productos.length - new Set(Catalogo.productos.map(p => Catalogo.clave(p.name))).size,
     sueltos: Catalogo.productos.filter(p => Catalogo.seccion(p.name) === SIN_SECCION).map(p => p.name),
-    sinImagen: Object.values(SECCIONES).flatMap(s => s.grupos).filter(g => !GENERICAS[g]),
+    sinImagen: Object.values(SECCIONES).flatMap(s => Object.keys(s.grupos)).filter(g => !GENERICAS[g]),
   }));
   expect(r.total).toBeGreaterThan(2000);
   expect(r).toMatchObject({ repetidos: 0, sueltos: [], sinImagen: [] });
@@ -172,12 +171,55 @@ for (const colorScheme of ['light', 'dark']) test(`cabe en 360 px (${colorScheme
 });
 
 test('las sugerencias no parten palabras en 360 px', async ({ page }) => {
-  await page.getByRole('button', { name: 'Añadir producto' }).click();
   expect(await page.evaluate(async () => (await document.fonts.load('15px Inter')).length)).toBe(1);
-  const altos = await page.locator('#hoja .rapidos span:not(.dibujo)').evaluateAll(l =>
+  const altos = await page.locator('#sugeridos span:not(.dibujo)').evaluateAll(l =>
     l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), e.textContent.split(' ').length]));
-  expect(altos.length).toBe(8);
+  expect(altos.length).toBe(4);
   for (const [nombre, lineas, palabras] of altos) expect(lineas, nombre).toBeLessThanOrEqual(palabras);
+});
+
+const abrirPanel = page => page.getByRole('button', { name: 'Añadir producto' }).click();
+const nombres = page => page.locator('#opciones [data-poner]').evaluateAll(l => l.map(e => e.dataset.poner));
+
+test('al abrir «Añadir» salen los últimos añadidos, el más nuevo primero', async ({ page }) => {
+  await anadir(page, 'leche', 'pan', 'regalo para Ana');
+  await abrirPanel(page);
+  await expect(page.locator('#opciones h3').first()).toHaveText('Últimos añadidos');
+  expect((await nombres(page)).slice(0, 3)).toEqual(['Regalo para Ana', 'Pan', 'Leche']);
+  // Tocar uno que ya está lo quita y, al repetir, lo devuelve, sin que se mueva de sitio.
+  const leche = page.locator('#opciones').getByRole('button', { name: 'Leche' });
+  await leche.click();
+  await expect(leche).toHaveAttribute('aria-pressed', 'false');
+  expect((await guardado(page, 'leche')).st).toBe('out');
+  await leche.click();
+  await expect(leche).toHaveAttribute('aria-pressed', 'true');
+  expect((await nombres(page)).slice(0, 3)).toEqual(['Regalo para Ana', 'Pan', 'Leche']);
+});
+
+test('busca en el catálogo y respeta la cantidad escrita', async ({ page }) => {
+  await abrirPanel(page);
+  await page.fill('#nuevo', '3 kg pata');
+  expect((await nombres(page)).slice(0, 2)).toEqual(['Pata', 'Patatas']);
+  await page.locator('#opciones').getByRole('button', { name: 'Patatas 3 kg', exact: true }).click();
+  await expect(page.locator('#nuevo')).toHaveValue('');
+  await expect(page.locator('#nuevo')).toBeFocused();
+  expect(await guardado(page, 'patatas')).toMatchObject({ name: 'Patatas', qty: '3 kg', sec: 'Fruta y verdura', st: 'need' });
+  await page.fill('#nuevo', 'huev');
+  expect((await nombres(page))[1]).toBe('Huevos');
+});
+
+test('explora el catálogo por secciones sin perder el sitio', async ({ page }) => {
+  await abrirPanel(page);
+  await page.locator('#pestanas').getByRole('button', { name: 'Fruta y verdura' }).click();
+  await page.locator('#opciones').getByRole('button', { name: 'Fruta', exact: true }).click();
+  const higos = page.locator('#opciones').getByRole('button', { name: 'Higos', exact: true });
+  await higos.scrollIntoViewIfNeeded();
+  const antes = await higos.boundingBox();
+  await higos.click();
+  await expect(higos).toHaveAttribute('aria-pressed', 'true');
+  expect(await higos.boundingBox()).toEqual(antes);
+  await page.locator('#hoja [data-cerrar]').click();
+  await expect(casilla(page, 'Higos')).toBeVisible();
 });
 
 test('no sugiere lo que ya está en la lista', async ({ page }) => {

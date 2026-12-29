@@ -11,7 +11,7 @@ window.Dibujos = (() => {
   const de = (nombre, sec) => {
     const i = Catalogo.ilustracion(nombre);
     if (i) return recuadro(ILUSTRACIONES[i].fondo, direccion(i, () => pieza(i)));
-    return generica(Catalogo.grupo(nombre) || SECCIONES[sec].grupos[0]);
+    return generica(Catalogo.grupo(nombre) || Object.keys(SECCIONES[sec].grupos)[0]);
   };
   const generica = g => {
     const { fondo, partes } = GENERICAS[g];

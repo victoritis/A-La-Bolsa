@@ -16,19 +16,6 @@
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
 
-/* Color de cada sección: fondo y texto de la etiqueta */
-.huerta { --e: light-dark(#e1f0da, #2f452c); --t: light-dark(#35602b, #b9dfab) }
-.frescos { --e: light-dark(#fbe2da, #4d2f28); --t: light-dark(#8f3d28, #f5b9a7) }
-.lacteos { --e: light-dark(#dfecf8, #293d51); --t: light-dark(#2c5a86, #afd1f1) }
-.pan { --e: light-dark(#f9e6cb, #4c3a22); --t: light-dark(#835019, #f0c88f) }
-.despensa { --e: light-dark(#fbefc6, #48401f); --t: light-dark(#705509, #eed67f) }
-.bebidas { --e: light-dark(#d9efee, #254543); --t: light-dark(#1f615e, #a2dcd8) }
-.congelados { --e: light-dark(#e6eaf9, #333b59); --t: light-dark(#42518f, #bfc9f3) }
-.hogar { --e: light-dark(#efe5f5, #42354b); --t: light-dark(#6c4683, #dbc1ea) }
-.higiene { --e: light-dark(#fae3eb, #4b303b); --t: light-dark(#8b3a58, #f2b8cb) }
-.platos { --e: light-dark(#fbe6d3, #4d3625); --t: light-dark(#8a4a16, #f3c199) }
-.mascotas { --e: light-dark(#ece4d6, #443b2f); --t: light-dark(#66502f, #dcc8a6) }
-
 /* Fondo de cada ilustración: igual en claro y oscuro */
 .f-azul { background: #cfe3f3 } .f-crema { background: #f6e6cd } .f-amarillo { background: #f7db68 } .f-tostado { background: #e0a870 } .f-rojo { background: #e4604f }
 .f-rosa { background: #f3c6bd } .f-verde { background: #cbe0b8 } .f-lila { background: #ddd0ec } .f-turquesa { background: #bfe2df } .f-cafe { background: #8a5f42 }
@@ -59,10 +46,10 @@ h2 { font-size: 17px; font-weight: 650; letter-spacing: -.015em }
 #count { color: var(--suave); margin-top: 3px }
 #msg { padding: 11px 13px; border-radius: 10px; font-size: 14px; background: light-dark(#fbefc6, #48401f) }
 
-#filtros { display: flex; gap: 8px; overflow-x: auto; margin: 0 -12px 10px; padding: 3px 12px; scrollbar-width: none }
-#filtros button { flex: none; border: 1px solid var(--linea); background: var(--papel); border-radius: 20px; padding: 0 14px; min-height: 36px; font-size: 14px; font-weight: 500; position: relative }
-#filtros button::after { content: ''; position: absolute; inset: -4px 0 }
-#filtros [aria-pressed=true] { background: var(--menta); border-color: color-mix(in srgb, var(--verde) 45%, transparent); color: var(--verde); font-weight: 600 }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -12px 10px; padding: 3px 12px; scrollbar-width: none }
+.chips button { flex: none; border: 1px solid var(--linea); background: var(--papel); border-radius: 20px; padding: 0 14px; min-height: 36px; font-size: 14px; font-weight: 500; position: relative }
+.chips button::after { content: ''; position: absolute; inset: -4px 0 }
+.chips [aria-pressed=true] { background: var(--menta); border-color: color-mix(in srgb, var(--verde) 45%, transparent); color: var(--verde); font-weight: 600 }
 
 .tarjetas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .tarjetas li { position: relative; display: grid; grid-template-columns: 34px 1fr 31px; align-items: center; min-height: 52px; background: var(--papel); border: 1px solid var(--linea); border-radius: 11px; padding: 5px 0 5px 6px; box-shadow: var(--sombra) }
@@ -82,7 +69,6 @@ h2 { font-size: 17px; font-weight: 650; letter-spacing: -.015em }
 .hecho .dibujo { opacity: .6 }
 .hecho .detalle span { font-weight: 500; color: var(--suave); text-decoration: line-through }
 .hecho .tick i { background: var(--boton); border-color: var(--boton); color: #fff }
-.etiqueta { background: var(--e); color: var(--t); border-radius: 7px; padding: 2px 8px; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 
 #cart { margin-top: 20px }
 #cart h2, #habituales h2 { margin-bottom: 11px }
@@ -111,18 +97,35 @@ dd { font-weight: 600 }
 
 dialog { width: min(460px, 100vw - 24px); max-width: none; max-height: calc(100% - 24px); margin: 12px auto auto; border: 1px solid var(--linea); border-radius: 16px; background: var(--fondo); color: var(--tinta); padding: 14px; box-shadow: 0 20px 50px #0004 }
 dialog::backdrop { background: #1418137a }
-.cabeza { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px }
+.cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px }
 .cabeza h2 { font-size: 18px }
 .cerrar { width: 44px; height: 44px; margin-inline-end: -10px; display: grid; place-items: center; color: var(--suave) }
 .cerrar svg { width: 20px }
+#hoja { height: calc(100% - 24px); padding-bottom: 0; flex-direction: column }
+#hoja[open] { display: flex }
+#hoja .chips { flex: none; margin: 9px -14px 0; padding: 3px 14px }
+#opciones { flex: 1; overflow-y: auto; overscroll-behavior: contain; margin: 8px -14px 0; padding: 0 14px 14px; border-top: 1px solid var(--linea) }
+/* Deja sitio para que el teclado no tape las últimas opciones */
+@media (pointer: coarse) { #hoja:has(#nuevo:focus) #opciones { padding-bottom: 45vh } }
+#opciones h3 { margin: 18px 0 4px; font-size: 14px; font-weight: 600; color: var(--suave) }
+.renglon { display: grid; grid-template-columns: 34px 1fr 24px; align-items: center; gap: 11px; width: 100%; min-height: 48px; padding: 6px 0; text-align: start; font-size: 15px; font-weight: 500; line-height: 1.25; border-bottom: 1px solid var(--linea) }
+.renglon small { font-size: 13px; font-weight: 400; color: var(--suave) }
+.renglon span:not(.dibujo) { overflow-wrap: anywhere }
+.renglon i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--verde) }
+.renglon svg { width: 17px }
+.renglon[aria-pressed=true] i { background: var(--boton); color: #fff }
+.renglon[aria-pressed=true] svg { width: 13px; stroke-width: 3 }
+.renglon[aria-expanded] { font-weight: 600 }
+.renglon[aria-expanded] svg { transition: rotate .15s }
+.renglon[aria-expanded=true] { position: sticky; top: 0; z-index: 1; background: var(--fondo) }
+.renglon[aria-expanded=true] svg { rotate: 180deg }
+.renglon[aria-expanded=true] ~ .renglon.dentro { padding-inline-start: 10px }
 #add { display: flex; gap: 8px }
 #add .principal { flex: none }
 input, select { width: 100%; min-height: 46px; font-size: 16px; border: 1px solid light-dark(#cfc7b6, #525a4e); border-radius: 10px; background: var(--papel); padding: 0 13px }
 input:focus-visible, select:focus-visible { outline-offset: -1px }
 input::placeholder { color: var(--suave); opacity: 1 }
-#previa { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; margin-top: 12px; font-weight: 600 }
-#previa > span { overflow-wrap: anywhere }
-#aviso { min-height: 20px; margin: 9px 0; font-size: 14px; color: var(--verde); font-weight: 500 }
+#aviso { flex: 1; text-align: end; font-size: 14px; color: var(--verde); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #ef label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 13px }
 #ef .pasos { display: grid; grid-template-columns: 46px 1fr 46px; gap: 8px; margin: -8px 0 13px }
 .pasos input { text-align: center }
@@ -132,13 +135,13 @@ input::placeholder { color: var(--suave); opacity: 1 }
 .acciones { display: flex; justify-content: space-between; margin-top: 18px }
 .peligro { color: var(--rojo); font-weight: 600; padding: 0 8px; min-height: 44px }
 
-@media (min-width: 640px) { .tarjetas { grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)) } dialog { margin: auto } }
+@media (min-width: 640px) { .tarjetas { grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)) } dialog { margin: auto } #hoja { height: min(640px, 100% - 48px) } }
 @media (min-width: 940px) {
   main { grid-template-columns: 1fr 312px; column-gap: 32px; grid-template-rows: auto auto auto auto 1fr; padding: 30px 16px 60px }
   h1 { font-size: 29px }
   .titulo, #msg, #principal { grid-column: 1 }
   #principal { grid-row: 3 / span 3 }
-  #filtros { flex-wrap: wrap }
+  .chips { flex-wrap: wrap }
   #pie { position: static; grid-area: 1 / 2; padding: 0; background: none; align-self: center }
   #resumen { grid-area: 3 / 2 }
   #habituales { grid-area: 4 / 2; align-self: start }

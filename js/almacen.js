@@ -1,5 +1,5 @@
-// Guarda los productos. Cada uno es un documento: { name, qty, sec, st, n }
-// st: need (falta), cart (en el carro) u out (ya comprado). n: veces comprado.
+// Guarda los productos. Cada uno es un documento: { name, qty, sec, st, n, t }
+// st: need (falta), cart (en el carro) u out (fuera de la lista). n: veces comprado. t: cuándo se añadió por última vez.
 // Los cambios se ven al momento; si no se pueden guardar, se vuelve a lo último guardado.
 window.crearAlmacen = ({ alCambiar, alFallar, alEstado }) => {
   let db = null, listo = false, remoto = new Map(), items = new Map();

@@ -27,16 +27,19 @@ const anadir = async (p, ...productos) => {
     await p.click('#fok');
   }
 };
+const comprar = async p => { for (const n of ['Lechuga', 'Tomates', 'Yogures']) await p.getByRole('checkbox', { name: n }).click(); };
 const PANTALLAS = {
   '1-cesta': {},
   '2-anadir': { ver: p => anadir(p) },
   '3-buscar': { ver: async p => { await anadir(p, ['cerveza', '6'], ['zumo de piña', '', '1']); await p.fill('#nuevo', 'pa'); } },
   '4-cantidad': { ver: async p => { await anadir(p); await p.fill('#nuevo', 'leche de avena'); await p.click('#poner'); await p.fill('#fm', '0,5'); } },
   '5-confirmar': { ver: async p => { await anadir(p, ['cerveza', '6'], ['patatas', '', '2'], ['zumo de piña', '', '1']); await p.locator('#nuevo').blur(); } },
+  '6-seleccion': { ver: async p => { await comprar(p); } },
+  '7-comprados': { ver: async p => { await comprar(p); await p.click('#comprados'); } },
   '8-editar': { ver: p => p.getByRole('button', { name: 'Editar Leche', exact: true }).click() },
   '9-vacia': { datos: {} },
   '10-oscuro': { colorScheme: 'dark' },
-  '11-ordenador': { viewport: { width: 1280, height: 800 }, hasTouch: false },
+  '11-ordenador': { ver: comprar, viewport: { width: 1280, height: 800 }, hasTouch: false },
 };
 
 (async () => {

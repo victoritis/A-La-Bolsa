@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const { normalizar, seccion, ilustracion, interpretar, cambiarCantidad } = Catalogo;
+const { normalizar, seccion, interpretar, cambiarCantidad } = Catalogo;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const SECS = Object.keys(SECCIONES);
 const BASICOS = ['Leche', 'Pan', 'Huevos', 'Tomates', 'Plátanos', 'Yogures', 'Pollo', 'Arroz', 'Aceite de oliva', 'Papel higiénico'];
@@ -15,22 +15,14 @@ const almacen = crearAlmacen({
   alEstado: t => { $('msg').textContent = t; $('msg').hidden = !t; },
 });
 const guardar = almacen.guardar;
-const secDe = x => SECS.includes(x.sec) ? x.sec : 'Otros';
+// «Otros» es de versiones anteriores: se vuelve a mirar en el catálogo.
+const secDe = x => x.sec === 'Otros' ? seccion(x.name) : SECCIONES[x.sec] ? x.sec : SIN_SECCION;
 const con = st => [...almacen.items].filter(([, x]) => x.st === st)
   .sort(([, a], [, b]) => SECS.indexOf(secDe(a)) - SECS.indexOf(secDe(b)) || String(a.name).localeCompare(String(b.name), 'es'));
 
 /* ---------- Dibujo ---------- */
-// Se añade un contorno oscuro para que todas parezcan de la misma mano. Sin ilustración conocida, se muestra la inicial.
-const BORDE = '<filter id="borde" x="-5%" y="-5%" width="110%" height="110%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d"/><feFlood flood-color="#4a3426"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
-const imagenes = {};
-const imagen = i => imagenes[i] ??= `<img alt="" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-5 -5 138 138">${BORDE}<g filter="url(#borde)">${ILUSTRACIONES[i].dibujo}</g></svg>`)}">`;
-const dibujo = (name, sec) => {
-  const i = ilustracion(name);
-  return i
-    ? `<span class="dibujo f-${ILUSTRACIONES[i].fondo}" aria-hidden="true">${imagen(i)}</span>`
-    : `<span class="dibujo inicial ${SECCIONES[sec].clave}" aria-hidden="true">${esc([...String(name)][0])}</span>`;
-};
-const etiqueta = sec => `<span class="etiqueta ${SECCIONES[sec].clave}">${SECCIONES[sec].corto}</span>`;
+const dibujo = Dibujos.de;
+const etiqueta = sec => sec === SIN_SECCION ? '' : `<span class="etiqueta ${SECCIONES[sec].clave}">${SECCIONES[sec].corto}</span>`;
 // El dibujo y el nombre abren la edición; el círculo marca.
 const detalle = (id, x) => `<button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span></button>`;
 const marca = (id, x, si) => `<button class="tick" role="checkbox" aria-checked="${si}" data-marcar="${esc(id)}" aria-label="${esc(x.name)}"><i>${OK}</i></button>`;
@@ -159,7 +151,7 @@ $('clear').onclick = () => {
   avisar('Compra terminada', () => c.forEach(([id, x]) => guardar(id, x)));
 };
 $('undo').onclick = () => { $('toast').hidden = true; deshacer?.(); };
-$('es').innerHTML = SECS.map(s => `<option>${s}</option>`).join('');
+$('es').innerHTML = [SIN_SECCION, ...SECS.slice(0, -1)].map(s => `<option>${s}</option>`).join('');
 $('ef').oninput = () => recordar();
 $('ef').onsubmit = e => {
   e.preventDefault();

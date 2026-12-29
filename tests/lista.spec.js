@@ -46,7 +46,12 @@ for (const [texto, name, qty, sec] of [
   ['3 latas de atún', 'Atún', '3 latas', 'Despensa'],
   ['zumo de naranja', 'Zumo de naranja', '', 'Bebidas'],
   ['pasta de dientes', 'Pasta de dientes', '', 'Higiene'],
-  ['7up', '7up', '', 'Otros'],
+  ['7up', '7up', '', 'Bebidas'],
+  ['leche entera Asturiana', 'Leche entera Asturiana', '', 'Lácteos y huevos'],
+  ['pimenton', 'Pimentón', '', 'Despensa'],
+  ['bolsa de patatas', 'Bolsa de patatas', '', 'Fruta y verdura'],
+  ['pienso para gatos', 'Pienso para gatos', '', 'Mascotas'],
+  ['regalo para Ana', 'Regalo para Ana', '', 'Ninguna'],
 ]) test(`interpreta «${texto}»`, async ({ page }) => {
   await anadir(page, texto);
   await expect(page.locator('#list')).toContainText(name);
@@ -72,9 +77,9 @@ test('edita y elimina, con opción de deshacer', async ({ page }) => {
   await page.getByRole('button', { name: 'Editar Patatas', exact: true }).click();
   await page.fill('#en', 'Patatas nuevas');
   await page.fill('#eq', '3 kg');
-  await page.selectOption('#es', 'Otros');
+  await page.selectOption('#es', 'Ninguna');
   await page.getByRole('button', { name: 'Guardar' }).click();
-  expect(await guardado(page, 'patatas')).toMatchObject({ name: 'Patatas nuevas', qty: '3 kg', sec: 'Otros' });
+  expect(await guardado(page, 'patatas')).toMatchObject({ name: 'Patatas nuevas', qty: '3 kg', sec: 'Ninguna' });
   await page.getByRole('button', { name: 'Editar Patatas nuevas' }).click();
   await page.getByRole('button', { name: 'Eliminar' }).click();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -94,11 +99,30 @@ test('termina la compra, deshace y sugiere lo comprado', async ({ page }) => {
   await expect(page.locator('#list')).toContainText('Quinoa');
 });
 
-test('asigna una ilustración, o la inicial si no la conoce', async ({ page }) => {
-  await anadir(page, 'plátanos', 'quinoa');
-  await expect(page.locator('#list li', { hasText: 'Plátanos' }).locator('img')).toHaveJSProperty('complete', true);
-  expect(await page.locator('#list img').evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
-  await expect(page.locator('#list li', { hasText: 'Quinoa' }).locator('.dibujo')).toHaveText('Q');
+test('el catálogo es amplio y cada producto queda en su sección', async ({ page }) => {
+  const r = await page.evaluate(() => ({
+    total: Catalogo.productos.length,
+    repetidos: Catalogo.productos.length - new Set(Catalogo.productos.map(p => p.texto)).size,
+    sueltos: Catalogo.productos.filter(p => Catalogo.seccion(p.name) === SIN_SECCION).map(p => p.name),
+    sinImagen: Object.values(SECCIONES).flatMap(s => s.grupos).filter(g => !GENERICAS[g]),
+  }));
+  expect(r.total).toBeGreaterThan(2000);
+  expect(r).toMatchObject({ repetidos: 0, sueltos: [], sinImagen: [] });
+});
+
+test('usa la imagen propia, la genérica del grupo o la común', async ({ page }) => {
+  await anadir(page, 'plátanos', 'chirimoya', 'papaya verde', 'cosa rara', 'otra cosa');
+  const imagen = n => page.locator('#list li', { hasText: n }).locator('img');
+  await expect.poll(() => imagen('Plátanos').evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(() => imagen('Cosa rara').evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
+  const src = n => imagen(n).getAttribute('src');
+  expect(await src('Plátanos')).not.toBe(await src('Chirimoya'));
+  expect(await src('Cosa rara')).toBe(await src('Otra cosa'));
+});
+
+test('un producto antiguo en «Otros» se vuelve a clasificar', async ({ page }) => {
+  await page.evaluate(() => window.claude.use().then(db => db.doc('items/x').set({ name: 'Quinoa', qty: '', sec: 'Otros', st: 'need', n: 0 })));
+  await expect(page.locator('#list li')).toContainText('Despensa');
 });
 
 test('cambia la cantidad con los botones', async ({ page }) => {

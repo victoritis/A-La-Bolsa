@@ -13,9 +13,11 @@ Lista de la compra para el móvil. El objetivo final es que todos los móviles d
 
 - `index.html`: estructura de la página.
 - `css/estilos.css`: diseño, colores de cada sección y modo oscuro.
-- `js/catalogo.js`: secciones, palabras clave e interpretación de cantidades.
+- `js/productos.js`: catálogo de más de 2.000 productos por grupos, a partir de Open Food Facts.
+- `js/catalogo.js`: secciones, búsqueda en el catálogo e interpretación de cantidades.
 - `js/almacen.js`: guardado de los productos.
-- `js/ilustraciones.js`: dibujos, color de fondo y palabras que los activan.
+- `js/ilustraciones.js`: dibujos de productos y composición de las imágenes genéricas de cada grupo.
+- `js/dibujos.js`: elige la imagen de cada producto y la prepara para mostrarla.
 - `js/app.js`: pantalla y acciones.
 
 Es HTML, CSS y JavaScript sin framework ni paso de compilación.
@@ -27,3 +29,7 @@ npm install
 npx playwright install chromium
 npm test
 ```
+
+## Licencias
+
+El catálogo parte de las categorías de [Open Food Facts](https://world.openfoodfacts.org) (ODbL). Detalles de esta y de las demás en [LICENCIAS.md](LICENCIAS.md).

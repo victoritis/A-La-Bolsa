@@ -1,41 +1,90 @@
 // Secciones en el orden en que se recorre el supermercado. Para cambiarlo, mueve las líneas.
+// clave: color en estilos.css. grupos: los de productos.js que incluye; el primero da la imagen si no se conoce el producto.
+window.SIN_SECCION = 'Ninguna';
 window.SECCIONES = {
-  'Fruta y verdura': { corto: 'Huerta', clave: 'huerta', palabras: 'manzana,platano,banana,naranja,mandarina,limon,lima,pera,uva,fresa,melon,sandia,kiwi,pina,aguacate,melocoton,ciruela,cereza,arandano,tomate,lechuga,cebolla,cebolleta,ajo,patata,zanahoria,pepino,pimiento,calabacin,calabaza,berenjena,brocoli,coliflor,espinaca,acelga,col,repollo,champinon,seta,puerro,apio,judia verde,perejil,cilantro,albahaca,boniato,fruta,verdura,ensalada' },
-  'Carne y pescado': { corto: 'Frescos', clave: 'frescos', palabras: 'pollo,pavo,ternera,cerdo,cordero,lomo,filete,chuleta,costilla,hamburguesa,salchicha,chorizo,jamon,salchichon,fuet,bacon,beicon,panceta,carne,carne picada,pescado,merluza,salmon,bacalao,gamba,langostino,mejillon,almeja,calamar,sepia,pulpo,sardina,dorada,lubina,embutido' },
-  'Lácteos y huevos': { corto: 'Lácteos', clave: 'lacteos', palabras: 'leche,yogur,queso,mantequilla,margarina,nata,huevo,cuajada,kefir,natilla,flan,batido' },
-  'Panadería': { corto: 'Panadería', clave: 'pan', palabras: 'pan,barra,baguette,bollo,croissant,cruasan,magdalena,madalena,bizcocho,pan de molde,tostada' },
-  'Despensa': { corto: 'Despensa', clave: 'despensa', palabras: 'arroz,pasta,macarron,espagueti,fideo,lenteja,garbanzo,alubia,aceite,vinagre,sal,azucar,harina,pan rallado,tomate frito,atun,cereal,galleta,cafe,te,infusion,manzanilla,cacao,chocolate,miel,mermelada,mayonesa,ketchup,mostaza,especia,oregano,pimienta,pimenton,caldo,sopa,aceituna,patatas frita,fruto seco,frutos seco,cacahuete,nuez,nueces,almendra,maiz,levadura,conserva,caramelo' },
-  'Bebidas': { corto: 'Bebidas', clave: 'bebidas', palabras: 'agua,zumo,refresco,coca cola,cocacola,cerveza,vino,cava,tonica,gaseosa,hielo' },
-  'Congelados': { corto: 'Congelados', clave: 'congelados', palabras: 'congelado,helado,pizza,croqueta,guisante,empanadilla' },
-  'Limpieza y hogar': { corto: 'Hogar', clave: 'hogar', palabras: 'detergente,suavizante,lejia,lavavajillas,fregasuelos,limpiacristales,estropajo,bayeta,escoba,fregona,bolsas de basura,bolsa de basura,papel de cocina,papel de aluminio,servilleta,film,pila,bombilla' },
-  'Higiene': { corto: 'Higiene', clave: 'higiene', palabras: 'papel higienico,champu,gel,jabon,desodorante,pasta de dientes,cepillo de dientes,compresa,tampon,panal,toallita,crema,maquinilla,panuelo' },
-  'Otros': { corto: 'Otros', clave: 'otros', palabras: '' },
+  'Fruta y verdura': { corto: 'Fruta y verdura', clave: 'huerta', grupos: ['verdura', 'fruta'] },
+  'Carne y pescado': { corto: 'Carne y pescado', clave: 'frescos', grupos: ['carne', 'embutido', 'pescado'] },
+  'Lácteos y huevos': { corto: 'Lácteos', clave: 'lacteos', grupos: ['leche', 'huevos', 'yogur', 'queso'] },
+  'Panadería': { corto: 'Panadería', clave: 'pan', grupos: ['pan', 'bolleria'] },
+  'Despensa': { corto: 'Despensa', clave: 'despensa', grupos: ['conserva', 'grano', 'cafe', 'desayuno', 'dulce', 'aperitivo', 'salsa', 'aceite', 'especia'] },
+  'Platos preparados': { corto: 'Preparados', clave: 'platos', grupos: ['plato', 'sopa'] },
+  'Bebidas': { corto: 'Bebidas', clave: 'bebidas', grupos: ['bebida', 'alcohol'] },
+  'Congelados': { corto: 'Congelados', clave: 'congelados', grupos: ['congelado'] },
+  'Limpieza y hogar': { corto: 'Hogar', clave: 'hogar', grupos: ['limpieza', 'hogar'] },
+  'Higiene': { corto: 'Higiene', clave: 'higiene', grupos: ['higiene', 'botiquin', 'bebe'] },
+  'Mascotas': { corto: 'Mascotas', clave: 'mascotas', grupos: ['mascota'] },
+  [SIN_SECCION]: { corto: 'Sin sección', clave: 'ninguna', grupos: ['ninguno'] },
 };
 
 window.Catalogo = (() => {
-  const normalizar = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const normalizar = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
 
-  // Busca la palabra clave que aparece antes en el nombre; a igual posición, gana la más larga.
-  const buscador = tabla => {
-    const claves = Object.entries(tabla).flatMap(([valor, { palabras }]) =>
-      palabras.split(',').filter(Boolean).map(p => ({ valor, largo: p.length, re: new RegExp(`[^a-z]${p}(s|es)?[^a-z]`) })));
-    const vistos = new Map();
-    return nombre => {
-      const n = ` ${normalizar(nombre)} `;
-      if (!vistos.has(n)) {
-        let mejor = null;
-        for (const c of claves) {
-          const pos = n.search(c.re);
-          if (pos >= 0 && (!mejor || pos < mejor.pos || (pos === mejor.pos && c.largo > mejor.largo))) mejor = { ...c, pos };
-        }
-        vistos.set(n, mejor && mejor.valor);
-      }
-      return vistos.get(n);
-    };
+  // Clave de un nombre: sin tildes, plurales ni palabras de enlace. «Tomate» y «tomates» dan la misma.
+  const ENLACES = new Set('de del la el los las con en para y a al'.split(' '));
+  const raiz = p => p.length <= 3 ? p.replace(/(..)s$/, '$1') : p.replace(/^yogurt/, 'yogur').replace(/z$/, 'c').replace(/(es|s|e)$/, '');
+  const raices = nombre => {
+    const p = normalizar(nombre).split(' ').filter(Boolean), r = p.filter(x => !ENLACES.has(x));
+    return (r.length ? r : p).map(raiz);
   };
-  const buscarSeccion = buscador(SECCIONES);
-  const ilustracion = buscador(ILUSTRACIONES);
-  const seccion = nombre => buscarSeccion(nombre) || 'Otros';
+  const clave = nombre => raices(nombre).join(' ');
+
+  const seccionDe = {};
+  for (const [s, { grupos }] of Object.entries(SECCIONES)) for (const g of grupos) seccionDe[g] = s;
+
+  // Productos del catálogo: { name, grupo, sec, texto }
+  const productos = [], porClave = new Map();
+  for (const [grupo, lista] of Object.entries(PRODUCTOS)) for (const trozo of lista.split(';')) {
+    const name = trozo.replace(/\s+/g, ' ').trim();
+    const p = { name, grupo, sec: seccionDe[grupo], texto: normalizar(name) };
+    productos.push(p);
+    if (!porClave.has(clave(name))) porClave.set(clave(name), p);
+  }
+
+  for (const [grupo, lista] of Object.entries(OTROS_NOMBRES)) for (const n of lista.split(';')) if (!porClave.has(clave(n))) porClave.set(clave(n), { grupo });
+
+  // Busca el principio más largo del nombre que esté en el índice: «Leche entera Asturiana» → «leche entera».
+  const porPrincipio = (indice, r) => {
+    for (let n = r.length; n > 0; n--) { const v = indice.get(r.slice(0, n).join(' ')); if (v) return v; }
+    return null;
+  };
+  // «Bolsa de patatas»: si no se conoce tal cual, se mira lo que lleva dentro.
+  const ENVASES = new Set('bolsa bote lata paquete caja botella brik tarro sobre pack tarrina bandeja malla'.split(' ').map(raiz));
+  const contenido = r => ENVASES.has(r[0]) ? r.slice(1) : [];
+  const recordar = f => { const m = new Map(); return n => { if (!m.has(n)) m.set(n, f(n)); return m.get(n); }; };
+  const grupo = recordar(nombre => {
+    const r = raices(nombre), p = porPrincipio(porClave, r);
+    if (p) return p.grupo;
+    const g = porPrincipio(porClave, contenido(r))?.grupo || null;
+    return r[0] === 'lata' && /^(pescado|verdura)$/.test(g) ? 'conserva' : g;
+  });
+  const seccion = nombre => seccionDe[grupo(nombre)] || SIN_SECCION;
+
+  // Ilustración propia del producto, si la hay para su grupo: «sardinas» es pescado o lata según el caso.
+  const dibujos = new Map();
+  for (const [i, { palabras, grupos }] of Object.entries(ILUSTRACIONES)) for (const p of palabras.split(',').filter(Boolean)) for (const g of grupos) dibujos.set(`${g} ${clave(p)}`, i);
+  const ilustracion = recordar(nombre => {
+    const g = grupo(nombre), r = raices(nombre);
+    if (!g) return null;
+    for (const parte of [r, contenido(r)]) for (let n = parte.length; n > 0; n--) {
+      const i = dibujos.get([g, ...parte.slice(0, n)].join(' '));
+      if (i) return i;
+    }
+    return null;
+  });
+
+  // Productos cuyas palabras empiezan por lo escrito, primero los que más se parecen.
+  const puntuar = (texto, q) => {
+    const pal = texto.split(' ');
+    if (!q.every(b => pal.some(p => p.startsWith(b)))) return null;
+    return (raiz(pal[0]) === raiz(q[0]) ? 0 : pal[0].startsWith(q[0]) ? 100 : 200) + texto.length;
+  };
+  const buscar = consulta => {
+    const q = normalizar(consulta).split(' ').filter((p, i, t) => p && (t.length === 1 || !ENLACES.has(p)));
+    if (!q.length) return [];
+    // «limones» encuentra «Limón» y al revés.
+    const qq = q.map(b => b.length > 4 ? b.replace(/(es|s)$/, '') : b);
+    return productos.map(p => [puntuar(p.texto, qq), p]).filter(([n]) => n !== null).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+  };
 
   // «2 kg patatas» → { name: 'Patatas', qty: '2 kg' }; «leche x6» → { name: 'Leche', qty: '6' }
   const interpretar = texto => {
@@ -43,7 +92,10 @@ window.Catalogo = (() => {
     if ((m = t.match(/^(\d+(?:[.,/]\d+)?)(?:\s*(kilos?|kg|gramos|gr|g|litros?|l|ml|cl|paquetes?|botes?|latas?|botellas?|cajas?|bolsas?|docenas?|packs?|bricks?|barras?))?\s+(?:de\s+)?(\D.*)$/i))) {
       qty = m[1] + (m[2] ? ' ' + m[2] : ''); t = m[3];
     } else if ((m = t.match(/^(.+?)\s+x\s?(\d+)$/i))) { t = m[1]; qty = m[2]; }
-    return t ? { name: t[0].toUpperCase() + t.slice(1), qty } : null;
+    if (!t) return null;
+    // Si solo faltan tildes, se escribe como en el catálogo.
+    const p = porClave.get(clave(t));
+    return { name: p?.name && p.texto === normalizar(t) ? p.name : t[0].toUpperCase() + t.slice(1), qty };
   };
 
   // Suma o resta un paso a la cantidad. Devuelve null si no se puede (texto libre o ya en el mínimo).
@@ -57,5 +109,5 @@ window.Catalogo = (() => {
     return unidad ? `${String(n).replace('.', ',')} ${unidad}` : n === 1 ? '' : String(n).replace('.', ',');
   };
 
-  return { normalizar, seccion, ilustracion, interpretar, cambiarCantidad };
+  return { normalizar, clave, grupo, seccion, ilustracion, productos, buscar, interpretar, cambiarCantidad };
 })();

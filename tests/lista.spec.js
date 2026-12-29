@@ -341,9 +341,10 @@ test('si no se puede guardar, vuelve atrás y avisa', async ({ page }) => {
   await expect(casilla(page, 'Leche')).not.toBeChecked();
 });
 
-for (const width of [320, 360, 768, 1280]) test(`cabe en ${width} px`, async ({ page }) => {
+for (const [width, sinFuente] of [[320], [360], [360, true], [768], [1280]]) test(`cabe en ${width} px${sinFuente ? ' sin la fuente' : ''}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 780 });
   await cargar(page, { a: producto('Desengrasante limpiacristales', 'Limpieza y hogar'), b: producto('Champiñones laminados', 'Fruta y verdura', 'need', { uds: 100, kilos: 1.255 }) });
+  if (sinFuente) await page.addStyleTag({ content: 'body { font-family: "DejaVu Sans", Verdana, sans-serif }' }); // mientras carga la nuestra puede verse otra más ancha
   const sobra = () => page.evaluate(() => ['html', '#anadir', '#opciones', '#ficha', '.linea + .linea'].map(s => document.querySelector(s)).map(e => e.scrollWidth - e.clientWidth));
   expect(await sobra()).toEqual([0, 0, 0, 0, 0]);
   await abrir(page);

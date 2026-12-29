@@ -169,7 +169,7 @@ dialog:focus { outline: 0 }
 .caja { margin-top: 15px; background: var(--arena); border: 1px solid var(--linea); border-radius: 12px; padding: 0 12px }
 .linea { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; font-weight: 550 }
 .linea + .linea { border-top: 1px solid var(--linea) }
-.pasos { flex: none; display: grid; grid-template-columns: 44px 58px 44px; background: var(--papel); border: 1px solid var(--borde); border-radius: 10px }
+.pasos { display: grid; grid-template-columns: 44px minmax(36px, 58px) 44px; background: var(--papel); border: 1px solid var(--borde); border-radius: 10px }
 .pasos:has(input:focus) { outline: 2px solid var(--verde); outline-offset: -1px }
 .pasos button { display: grid; place-items: center; height: 44px }
 .pasos svg { width: 18px }

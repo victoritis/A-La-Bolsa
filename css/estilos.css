@@ -16,17 +16,18 @@
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
 
-/* Color de cada sección: fondo de la ilustración, y fondo y texto de la etiqueta */
-.huerta { --f: light-dark(#cfe5c4, #3a5236); --e: light-dark(#e1f0da, #2f452c); --t: light-dark(#35602b, #b9dfab) }
-.frescos { --f: light-dark(#f4c9bd, #60382f); --e: light-dark(#fbe2da, #4d2f28); --t: light-dark(#8f3d28, #f5b9a7) }
-.lacteos { --f: light-dark(#c6dcf0, #2f475f); --e: light-dark(#dfecf8, #293d51); --t: light-dark(#2c5a86, #afd1f1) }
-.pan { --f: light-dark(#f0cfa2, #5d4525); --e: light-dark(#f9e6cb, #4c3a22); --t: light-dark(#835019, #f0c88f) }
-.despensa { --f: light-dark(#f6df96, #574b20); --e: light-dark(#fbefc6, #48401f); --t: light-dark(#705509, #eed67f) }
-.bebidas { --f: light-dark(#bfe2e0, #28504e); --e: light-dark(#d9efee, #254543); --t: light-dark(#1f615e, #a2dcd8) }
-.congelados { --f: light-dark(#d5dcf3, #3b4468); --e: light-dark(#e6eaf9, #333b59); --t: light-dark(#42518f, #bfc9f3) }
-.hogar { --f: light-dark(#e3d5ec, #4c3b57); --e: light-dark(#efe5f5, #42354b); --t: light-dark(#6c4683, #dbc1ea) }
-.higiene { --f: light-dark(#f3cfdc, #5b3645); --e: light-dark(#fae3eb, #4b303b); --t: light-dark(#8b3a58, #f2b8cb) }
-.otros { --f: light-dark(#e4ddcf, #45443b); --e: light-dark(#efe9dd, #3a3a33); --t: light-dark(#5e5747, #d3ccba) }
+/* Color de cada sección: fondo y texto de la etiqueta */
+.huerta { --e: light-dark(#e1f0da, #2f452c); --t: light-dark(#35602b, #b9dfab) }
+.frescos { --e: light-dark(#fbe2da, #4d2f28); --t: light-dark(#8f3d28, #f5b9a7) }
+.lacteos { --e: light-dark(#dfecf8, #293d51); --t: light-dark(#2c5a86, #afd1f1) }
+.pan { --e: light-dark(#f9e6cb, #4c3a22); --t: light-dark(#835019, #f0c88f) }
+.despensa { --e: light-dark(#fbefc6, #48401f); --t: light-dark(#705509, #eed67f) }
+.bebidas { --e: light-dark(#d9efee, #254543); --t: light-dark(#1f615e, #a2dcd8) }
+.congelados { --e: light-dark(#e6eaf9, #333b59); --t: light-dark(#42518f, #bfc9f3) }
+.hogar { --e: light-dark(#efe5f5, #42354b); --t: light-dark(#6c4683, #dbc1ea) }
+.higiene { --e: light-dark(#fae3eb, #4b303b); --t: light-dark(#8b3a58, #f2b8cb) }
+.platos { --e: light-dark(#fbe6d3, #4d3625); --t: light-dark(#8a4a16, #f3c199) }
+.mascotas { --e: light-dark(#ece4d6, #443b2f); --t: light-dark(#66502f, #dcc8a6) }
 
 /* Fondo de cada ilustración: igual en claro y oscuro */
 .f-azul { background: #cfe3f3 } .f-crema { background: #f6e6cd } .f-amarillo { background: #f7db68 } .f-tostado { background: #e0a870 } .f-rojo { background: #e4604f }
@@ -67,7 +68,6 @@ h2 { font-size: 17px; font-weight: 650; letter-spacing: -.015em }
 .tarjetas li { position: relative; display: grid; grid-template-columns: 80px 1fr 44px; background: var(--papel); border: 1px solid var(--linea); border-radius: 12px; padding: 12px; box-shadow: var(--sombra) }
 .dibujo { display: grid; place-items: center; border-radius: 9px; aspect-ratio: 1; align-self: center }
 .dibujo img { width: 82%; height: 82% }
-.inicial { background: var(--f); color: var(--t); font-size: 28px; font-weight: 600 }
 .tarjetas .dibujo { grid-row: span 2 }
 .detalle { text-align: start; padding: 1px 0 6px 14px; align-self: start }
 .detalle::before { content: ''; position: absolute; inset: 0; border-radius: 12px }
@@ -91,7 +91,7 @@ h2 { font-size: 17px; font-weight: 650; letter-spacing: -.015em }
 #done { background: var(--papel); border: 1px solid var(--linea); border-radius: 12px; gap: 0; grid-template-columns: 1fr; box-shadow: var(--sombra) }
 #done li { border: 0; border-radius: 0; box-shadow: none; background: none; grid-template-columns: 40px 1fr auto 44px; align-items: center; padding: 8px 12px 8px 10px }
 #done li + li { border-top: 1px solid var(--linea) }
-#done .dibujo { grid-row: auto; font-size: 17px; border-radius: 8px; opacity: .75 }
+#done .dibujo { grid-row: auto; border-radius: 8px; opacity: .75 }
 #done .detalle { align-self: center; padding: 0 0 0 12px }
 #done .detalle span { font-size: 15px; font-weight: 500; color: var(--suave); text-decoration: line-through }
 #done small { font-size: 14px; color: var(--suave); white-space: nowrap }
@@ -107,7 +107,7 @@ dd { font-weight: 600 }
 
 .rapidos { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px }
 .rapidos button { display: grid; grid-template-columns: 36px 1fr 14px; align-items: center; gap: 8px; min-height: 52px; text-align: start; background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; padding: 6px 8px 6px 6px; font-size: 14px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto }
-.rapidos .dibujo { border-radius: 7px; font-size: 16px }
+.rapidos .dibujo { border-radius: 7px }
 .rapidos svg { width: 15px; color: var(--verde) }
 
 #empty { text-align: center; color: var(--suave); padding: 34px 16px; border: 1px dashed light-dark(#cfc6b4, #4b5348); border-radius: 12px }
@@ -133,7 +133,6 @@ input, select { width: 100%; min-height: 46px; font-size: 16px; border: 1px soli
 input:focus-visible, select:focus-visible { outline-offset: -1px }
 input::placeholder { color: var(--suave); opacity: 1 }
 #previa { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; margin-top: 12px; font-weight: 600 }
-#previa .dibujo { font-size: 20px }
 #previa > span { overflow-wrap: anywhere }
 #aviso { min-height: 20px; margin: 9px 0; font-size: 14px; color: var(--verde); font-weight: 500 }
 #ef label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 13px }

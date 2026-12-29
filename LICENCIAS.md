@@ -4,7 +4,7 @@
 
 Contiene información de Open Food Facts (https://world.openfoodfacts.org), disponible bajo la Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Se tomaron los nombres en español de su lista de categorías (https://github.com/openfoodfacts/openfoodfacts-server/tree/main/taxonomies), se corrigieron y se ampliaron a mano. `js/productos.js` se ofrece con esa misma licencia.
 
-## Noto Emoji (js/ilustraciones.js)
+## Noto Emoji (img/)
 
 https://github.com/googlefonts/noto-emoji. Imágenes de Google con licencia Apache 2.0. Se les añade un contorno al mostrarlas.
 

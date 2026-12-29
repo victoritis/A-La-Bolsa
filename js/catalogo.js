@@ -17,7 +17,11 @@ window.SECCIONES = {
 };
 
 window.Catalogo = (() => {
-  const normalizar = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
+  const recordar = f => { const m = new Map(); return n => { if (!m.has(n)) m.set(n, f(n)); return m.get(n); }; };
+  const normalizar = s => {
+    s = String(s ?? '').toLowerCase();
+    return /^[a-z0-9%]+(?: [a-z0-9%]+)*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
+  };
 
   // Clave de un nombre: sin tildes, plurales ni palabras de enlace. «Tomate» y «tomates» dan la misma.
   const ENLACES = new Set('de del la el los las con en para y a al'.split(' '));
@@ -26,7 +30,7 @@ window.Catalogo = (() => {
     const p = normalizar(nombre).split(' ').filter(Boolean), r = p.filter(x => !ENLACES.has(x));
     return (r.length ? r : p).map(raiz);
   };
-  const clave = nombre => raices(nombre).join(' ') || String(nombre).trim().toLowerCase();
+  const clave = recordar(nombre => raices(nombre).join(' ') || String(nombre).trim().toLowerCase());
 
   const seccionDe = {};
   for (const [s, { grupos }] of Object.entries(SECCIONES)) for (const g of grupos) seccionDe[g] = s;
@@ -34,8 +38,8 @@ window.Catalogo = (() => {
   // Diccionario: clave → { name, grupo }. No se muestra: solo da imagen y sección a lo que se escribe.
   const porClave = new Map();
   for (const [grupo, lista] of Object.entries(PRODUCTOS)) for (const trozo of lista.split(';')) {
-    const name = trozo.replace(/\s+/g, ' ').trim();
-    if (!porClave.has(clave(name))) porClave.set(clave(name), { name, grupo });
+    const name = trozo.trim(), c = clave(name);
+    if (!porClave.has(c)) porClave.set(c, { name, grupo });
   }
   for (const [grupo, lista] of Object.entries(OTROS_NOMBRES)) for (const n of lista.split(';')) if (!porClave.has(clave(n))) porClave.set(clave(n), { grupo });
 
@@ -47,7 +51,6 @@ window.Catalogo = (() => {
   // «Bolsa de patatas»: si no se conoce tal cual, se mira lo que lleva dentro. «Bolsas» a secas son bolsas.
   const ENVASES = new Set('bolsa bote lata paquete caja botella brik tarro sobre pack tarrina bandeja malla'.split(' ').map(raiz));
   const contenido = r => ENVASES.has(r[0]) ? r.slice(1) : [];
-  const recordar = f => { const m = new Map(); return n => { if (!m.has(n)) m.set(n, f(n)); return m.get(n); }; };
   const grupo = recordar(nombre => {
     const r = raices(nombre), dentro = contenido(r), p = porPrincipio(porClave, r, dentro.length ? 2 : 1);
     if (p) return p.grupo;
@@ -68,6 +71,12 @@ window.Catalogo = (() => {
     }
     return null;
   });
+
+  // Imagen de un producto: la suya; si no, la genérica de su grupo; si no se reconoce, la de su sección.
+  const imagen = (nombre, sec) => {
+    const i = ilustracion(nombre), g = grupo(nombre) || SECCIONES[sec].grupos[0];
+    return i ? { src: `img/productos/${i}.svg`, fondo: ILUSTRACIONES[i].fondo } : { src: `img/grupos/${g}.svg`, fondo: GENERICAS[g] };
+  };
 
   // ¿Coincide un nombre con lo que se va escribiendo? Cada palabra escrita debe ser el principio de alguna del nombre.
   // Se empieza por una palabra con sentido: «pa» encuentra «Pan», pero no «Pienso para gatos».
@@ -120,5 +129,5 @@ window.Catalogo = (() => {
     return { name: p?.name && normalizar(p.name) === normalizar(t) ? p.name : t[0].toUpperCase() + t.slice(1), ...cantidad };
   };
 
-  return { normalizar, clave, grupo, seccion, ilustracion, coincide, alPeso, decimal, interpretar };
+  return { normalizar, clave, grupo, seccion, imagen, coincide, alPeso, decimal, interpretar };
 })();

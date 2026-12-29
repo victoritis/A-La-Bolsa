@@ -136,6 +136,7 @@ for (const colorScheme of ['light', 'dark']) test(`cabe en 360 px (${colorScheme
 
 test('las sugerencias no parten palabras en 360 px', async ({ page }) => {
   await page.getByRole('button', { name: 'Añadir producto' }).click();
+  expect(await page.evaluate(async () => (await document.fonts.load('15px Figtree')).length)).toBe(1);
   const altos = await page.locator('#hoja .rapidos span:not(.dibujo)').evaluateAll(l =>
     l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), e.textContent.split(' ').length]));
   expect(altos.length).toBe(8);

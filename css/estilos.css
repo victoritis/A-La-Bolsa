@@ -1,3 +1,5 @@
+@font-face { font-family: Figtree; src: url(../fuentes/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap }
+
 :root {
   color-scheme: light dark;
   --fondo: light-dark(#f7f3ea, #171a16);
@@ -92,7 +94,7 @@ h2 { font-size: 19px; font-weight: 700 }
 #cart .editar { position: relative; z-index: 1 }
 
 .rapidos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px }
-.rapidos button { display: grid; grid-template-columns: 40px 1fr 14px; align-items: center; gap: 8px; text-align: start; background: var(--papel); border: 1px solid var(--linea); border-radius: 13px; padding: 7px 8px 7px 7px; font-size: 15px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto }
+.rapidos button { display: grid; grid-template-columns: 38px 1fr 14px; align-items: center; gap: 7px; text-align: start; background: var(--papel); border: 1px solid var(--linea); border-radius: 13px; padding: 7px 8px 7px 7px; font-size: 15px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto }
 .rapidos .dibujo { border-radius: 9px; font-size: 18px }
 .rapidos svg { width: 16px; color: var(--verde) }
 

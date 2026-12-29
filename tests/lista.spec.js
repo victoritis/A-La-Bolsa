@@ -27,11 +27,15 @@ test.beforeEach(async ({ page }) => {
     window.claude = { use: async () => db };
   });
   await page.goto(URL_APP);
-  await expect(page.locator('#nuevo')).toBeEnabled();
+  await expect(page.locator('#abrir')).toBeEnabled();
 });
 test.afterEach(() => expect(errores).toEqual([]));
 
-const anadir = async (page, texto) => { await page.fill('#nuevo', texto); await page.press('#nuevo', 'Enter'); };
+const anadir = async (page, ...textos) => {
+  await page.getByRole('button', { name: 'Añadir producto' }).click();
+  for (const t of textos) { await page.fill('#nuevo', t); await page.press('#nuevo', 'Enter'); }
+  await page.locator('#hoja [data-cerrar]').click();
+};
 const casilla = (page, nombre) => page.getByRole('checkbox', { name: nombre });
 const guardado = (page, id) => page.evaluate(i => window.datos.get(i), id);
 
@@ -45,7 +49,7 @@ for (const [texto, name, qty, sec] of [
   ['7up', '7up', '', 'Otros'],
 ]) test(`interpreta «${texto}»`, async ({ page }) => {
   await anadir(page, texto);
-  await expect(page.locator('#list section', { hasText: sec })).toContainText(name);
+  await expect(page.locator('#list')).toContainText(name);
   expect(await page.evaluate(() => [...window.datos.values()])).toMatchObject([{ name, qty, sec }]);
 });
 
@@ -65,7 +69,7 @@ test('pasa al carro y vuelve a la lista', async ({ page }) => {
 
 test('edita y elimina, con opción de deshacer', async ({ page }) => {
   await anadir(page, 'patatas');
-  await page.getByRole('button', { name: 'Editar Patatas' }).click();
+  await page.getByRole('button', { name: 'Editar Patatas', exact: true }).click();
   await page.fill('#en', 'Patatas nuevas');
   await page.fill('#eq', '3 kg');
   await page.selectOption('#es', 'Otros');
@@ -86,12 +90,55 @@ test('termina la compra, deshace y sugiere lo comprado', async ({ page }) => {
   await page.getByRole('button', { name: 'Deshacer' }).click();
   await expect(page.locator('#cart')).toContainText('Quinoa');
   await page.getByRole('button', { name: 'Terminar compra' }).click();
-  await page.locator('#sug').getByRole('button', { name: 'Quinoa' }).click();
+  await page.locator('#habituales').getByRole('button', { name: 'Quinoa' }).click();
   await expect(page.locator('#list')).toContainText('Quinoa');
+});
+
+test('asigna una ilustración, o la inicial si no la conoce', async ({ page }) => {
+  await anadir(page, 'plátanos', 'quinoa');
+  await expect(page.locator('#list li', { hasText: 'Plátanos' }).locator('img')).toHaveJSProperty('complete', true);
+  expect(await page.locator('#list img').evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('#list li', { hasText: 'Quinoa' }).locator('.dibujo')).toHaveText('Q');
+});
+
+test('cambia la cantidad con los botones', async ({ page }) => {
+  await anadir(page, '2 kg patatas', 'leche');
+  await expect(page.getByRole('button', { name: 'Quitar cantidad de Leche' })).toBeDisabled();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Añadir cantidad de Leche' }).click();
+  await page.getByRole('button', { name: 'Quitar cantidad de Patatas' }).click();
+  await expect.poll(async () => [(await guardado(page, 'leche')).qty, (await guardado(page, 'patatas')).qty]).toEqual(['4', '1,5 kg']);
+  await expect(page.locator('#cart')).toBeHidden();
+});
+
+test('filtra por sección y muestra el progreso', async ({ page }) => {
+  await anadir(page, 'leche', 'pan', 'huevos', 'agua');
+  await page.getByRole('button', { name: 'Lácteos' }).click();
+  await expect(page.locator('#list li')).toHaveCount(2);
+  await casilla(page, 'Leche').click();
+  await expect(page.locator('#avance')).toHaveText('1 de 4 en el carro');
+  await casilla(page, 'Huevos').click();
+  await expect(page.locator('#list li')).toHaveCount(2); // sin lácteos, vuelve a «Todos»
+});
+
+test('si no se puede guardar, vuelve atrás y avisa', async ({ page }) => {
+  await anadir(page, 'leche');
+  await page.evaluate(() => { window.datos.set = () => { throw new Error('sin red'); }; });
+  await casilla(page, 'Leche').click();
+  await expect(page.locator('#toast')).toContainText('No se ha podido guardar');
+  await expect(page.locator('#cart')).toBeHidden();
 });
 
 for (const colorScheme of ['light', 'dark']) test(`cabe en 360 px (${colorScheme})`, async ({ page }) => {
   await page.emulateMedia({ colorScheme });
   await anadir(page, '2 paquetes de servilletas de papel extragrandes para la cena');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test('las sugerencias no parten palabras en 360 px', async ({ page }) => {
+  await page.getByRole('button', { name: 'Añadir producto' }).click();
+  expect(await page.evaluate(async () => (await document.fonts.load('15px Figtree')).length)).toBe(1);
+  const altos = await page.locator('#hoja .rapidos span:not(.dibujo)').evaluateAll(l =>
+    l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), e.textContent.split(' ').length]));
+  expect(altos.length).toBe(8);
+  for (const [nombre, lineas, palabras] of altos) expect(lineas, nombre).toBeLessThanOrEqual(palabras);
 });

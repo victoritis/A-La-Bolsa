@@ -122,16 +122,29 @@ test('usa la imagen propia, la genérica del grupo o la común', async ({ page }
 
 test('un producto antiguo en «Otros» se vuelve a clasificar', async ({ page }) => {
   await page.evaluate(() => window.claude.use().then(db => db.doc('items/x').set({ name: 'Quinoa', qty: '', sec: 'Otros', st: 'need', n: 0 })));
-  await expect(page.locator('#list li')).toContainText('Despensa');
+  await page.getByRole('button', { name: 'Editar Quinoa' }).click();
+  await expect(page.locator('#es')).toHaveValue('Despensa');
 });
 
-test('cambia la cantidad con los botones', async ({ page }) => {
+test('cambia la cantidad en el panel de edición', async ({ page }) => {
   await anadir(page, '2 kg patatas', 'leche');
-  await expect(page.getByRole('button', { name: 'Quitar cantidad de Leche' })).toBeDisabled();
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Añadir cantidad de Leche' }).click();
-  await page.getByRole('button', { name: 'Quitar cantidad de Patatas' }).click();
+  await page.getByRole('button', { name: 'Editar Leche' }).click();
+  await expect(page.locator('#menos')).toBeDisabled();
+  for (let i = 0; i < 3; i++) await page.locator('#mas').click();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await page.getByRole('button', { name: 'Editar Patatas' }).click();
+  await page.locator('#menos').click();
+  await page.getByRole('button', { name: 'Guardar' }).click();
   await expect.poll(async () => [(await guardado(page, 'leche')).qty, (await guardado(page, 'patatas')).qty]).toEqual(['4', '1,5 kg']);
-  await expect(page.locator('#cart')).toBeHidden();
+  await expect(page.locator('#list')).toContainText('1,5 kg');
+});
+
+test('muestra dos productos por fila en tarjetas bajas', async ({ page }) => {
+  await anadir(page, '2 paquetes de servilletas de papel extragrandes para la cena', 'leche', '6 huevos camperos');
+  const c = await page.locator('#list li').evaluateAll(l => l.map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.height]));
+  expect(c[0][1]).toBe(c[1][1]);
+  expect(c[0][0]).toBeLessThan(c[1][0]);
+  for (const [, , alto] of c) expect(alto).toBeLessThan(70);
 });
 
 test('filtra por sección y muestra el progreso', async ({ page }) => {

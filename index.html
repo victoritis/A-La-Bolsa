@@ -74,7 +74,8 @@
   <div class="cabeza"><h2 id="dh">Editar producto</h2><button class="cerrar" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <form id="ef">
     <label>Producto<input id="en" maxlength="80" required></label>
-    <label>Cantidad<input id="eq" maxlength="20" placeholder="Ej.: 2 kg"></label>
+    <label for="eq">Cantidad</label>
+    <div class="pasos"><button type="button" id="menos" data-paso="-1" aria-label="Menos cantidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><input id="eq" maxlength="20" placeholder="1"><button type="button" id="mas" data-paso="1" aria-label="Más cantidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
     <label>Sección<select id="es"></select></label>
     <div class="acciones"><button type="button" id="del" class="peligro">Eliminar</button><button class="principal">Guardar</button></div>
   </form>

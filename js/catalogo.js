@@ -1,19 +1,22 @@
 // Secciones en el orden en que se recorre el supermercado. Para cambiarlo, mueve las líneas.
-// clave: color en estilos.css. grupos: los de productos.js que incluye; el primero da la imagen si no se conoce el producto.
+// grupos: los de productos.js que incluye y su nombre; el primero da la imagen si no se conoce el producto.
 window.SIN_SECCION = 'Ninguna';
 window.SECCIONES = {
-  'Fruta y verdura': { corto: 'Fruta y verdura', clave: 'huerta', grupos: ['verdura', 'fruta'] },
-  'Carne y pescado': { corto: 'Carne y pescado', clave: 'frescos', grupos: ['carne', 'embutido', 'pescado'] },
-  'Lácteos y huevos': { corto: 'Lácteos', clave: 'lacteos', grupos: ['leche', 'huevos', 'yogur', 'queso'] },
-  'Panadería': { corto: 'Panadería', clave: 'pan', grupos: ['pan', 'bolleria'] },
-  'Despensa': { corto: 'Despensa', clave: 'despensa', grupos: ['conserva', 'grano', 'cafe', 'desayuno', 'dulce', 'aperitivo', 'salsa', 'aceite', 'especia'] },
-  'Platos preparados': { corto: 'Preparados', clave: 'platos', grupos: ['plato', 'sopa'] },
-  'Bebidas': { corto: 'Bebidas', clave: 'bebidas', grupos: ['bebida', 'alcohol'] },
-  'Congelados': { corto: 'Congelados', clave: 'congelados', grupos: ['congelado'] },
-  'Limpieza y hogar': { corto: 'Hogar', clave: 'hogar', grupos: ['limpieza', 'hogar'] },
-  'Higiene': { corto: 'Higiene', clave: 'higiene', grupos: ['higiene', 'botiquin', 'bebe'] },
-  'Mascotas': { corto: 'Mascotas', clave: 'mascotas', grupos: ['mascota'] },
-  [SIN_SECCION]: { corto: 'Sin sección', clave: 'ninguna', grupos: ['ninguno'] },
+  'Fruta y verdura': { corto: 'Fruta y verdura', grupos: { verdura: 'Verdura', fruta: 'Fruta' } },
+  'Carne y pescado': { corto: 'Carne y pescado', grupos: { carne: 'Carne', embutido: 'Embutido y fiambre', pescado: 'Pescado y marisco' } },
+  'Lácteos y huevos': { corto: 'Lácteos', grupos: { leche: 'Leche, nata y mantequilla', huevos: 'Huevos', yogur: 'Yogures y postres', queso: 'Queso' } },
+  'Panadería': { corto: 'Panadería', grupos: { pan: 'Pan', bolleria: 'Bollería y tartas' } },
+  'Despensa': { corto: 'Despensa', grupos: {
+    conserva: 'Conservas y encurtidos', grano: 'Arroz, pasta y legumbres', cafe: 'Café e infusiones', desayuno: 'Desayuno y untables', dulce: 'Galletas y dulces',
+    aperitivo: 'Aperitivos y frutos secos', salsa: 'Salsas', aceite: 'Aceite y vinagre', especia: 'Especias y sal',
+  } },
+  'Platos preparados': { corto: 'Preparados', grupos: { plato: 'Platos y ensaladas', sopa: 'Sopas, caldos y cremas' } },
+  'Bebidas': { corto: 'Bebidas', grupos: { bebida: 'Agua, zumos y refrescos', alcohol: 'Cerveza, vino y licores' } },
+  'Congelados': { corto: 'Congelados', grupos: { congelado: 'Congelados' } },
+  'Limpieza y hogar': { corto: 'Hogar', grupos: { limpieza: 'Limpieza', hogar: 'Cocina y casa' } },
+  'Higiene': { corto: 'Higiene', grupos: { higiene: 'Aseo personal', botiquin: 'Botiquín', bebe: 'Bebé' } },
+  'Mascotas': { corto: 'Mascotas', grupos: { mascota: 'Mascotas' } },
+  [SIN_SECCION]: { corto: 'Sin sección', grupos: { ninguno: '' } },
 };
 
 window.Catalogo = (() => {
@@ -29,13 +32,13 @@ window.Catalogo = (() => {
   const clave = nombre => raices(nombre).join(' ');
 
   const seccionDe = {};
-  for (const [s, { grupos }] of Object.entries(SECCIONES)) for (const g of grupos) seccionDe[g] = s;
+  for (const [s, { grupos }] of Object.entries(SECCIONES)) for (const g in grupos) seccionDe[g] = s;
 
-  // Productos del catálogo: { name, grupo, sec, texto }
+  // Productos del catálogo: { name, grupo, texto, orden }. En cada grupo, los más habituales van primero.
   const productos = [], porClave = new Map();
-  for (const [grupo, lista] of Object.entries(PRODUCTOS)) for (const trozo of lista.split(';')) {
+  for (const [grupo, lista] of Object.entries(PRODUCTOS)) for (const [orden, trozo] of lista.split(';').entries()) {
     const name = trozo.replace(/\s+/g, ' ').trim();
-    const p = { name, grupo, sec: seccionDe[grupo], texto: normalizar(name) };
+    const p = { name, grupo, texto: normalizar(name), orden };
     productos.push(p);
     if (!porClave.has(clave(name))) porClave.set(clave(name), p);
   }
@@ -72,18 +75,21 @@ window.Catalogo = (() => {
     return null;
   });
 
-  // Productos cuyas palabras empiezan por lo escrito, primero los que más se parecen.
+  // Nombres cuyas palabras empiezan por lo escrito, primero los que más se parecen. Los del usuario tienen preferencia.
   const puntuar = (texto, q) => {
     const pal = texto.split(' ');
     if (!q.every(b => pal.some(p => p.startsWith(b)))) return null;
     return (raiz(pal[0]) === raiz(q[0]) ? 0 : pal[0].startsWith(q[0]) ? 100 : 200) + texto.length;
   };
-  const buscar = consulta => {
-    const q = normalizar(consulta).split(' ').filter((p, i, t) => p && (t.length === 1 || !ENLACES.has(p)));
-    if (!q.length) return [];
+  const buscar = (consulta, propios = []) => {
     // «limones» encuentra «Limón» y al revés.
-    const qq = q.map(b => b.length > 4 ? b.replace(/(es|s)$/, '') : b);
-    return productos.map(p => [puntuar(p.texto, qq), p]).filter(([n]) => n !== null).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+    const q = normalizar(consulta).split(' ').filter((p, i, t) => p && (t.length === 1 || !ENLACES.has(p))).map(b => b.length > 4 ? b.replace(/(es|s)$/, '') : b);
+    if (!q.length) return [];
+    const hallados = new Map();
+    const mirar = (name, texto, ventaja) => { const n = puntuar(texto, q), c = clave(name); if (n !== null && !hallados.has(c)) hallados.set(c, [n - ventaja, name]); };
+    for (const name of propios) mirar(name, normalizar(name), 50);
+    for (const p of productos) mirar(p.name, p.texto, -p.orden / 5);
+    return [...hallados.values()].sort((a, b) => a[0] - b[0]).map(([, name]) => name);
   };
 
   // «2 kg patatas» → { name: 'Patatas', qty: '2 kg' }; «leche x6» → { name: 'Leche', qty: '6' }

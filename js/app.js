@@ -1,13 +1,14 @@
 {
 const $ = id => document.getElementById(id);
-const { normalizar, seccion, interpretar, cambiarCantidad } = Catalogo;
+const { normalizar, clave, seccion, buscar, interpretar, cambiarCantidad } = Catalogo;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const SECS = Object.keys(SECCIONES);
 const BASICOS = ['Leche', 'Pan', 'Huevos', 'Tomates', 'Plátanos', 'Yogures', 'Pollo', 'Arroz', 'Aceite de oliva', 'Papel higiénico'];
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5');
+const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5'), ABAJO = icono('M6 9l6 6 6-6');
 
-let filtro = 'Todos', editando = null, deshacer = null, reloj;
+const RECIENTES = 'Recientes';
+let filtro = 'Todos', pestana = RECIENTES, grupo = null, recientes = [], editando = null, deshacer = null, reloj;
 
 const almacen = crearAlmacen({
   alCambiar: () => { pintar(); reabrir(); },
@@ -22,7 +23,10 @@ const con = st => [...almacen.items].filter(([, x]) => x.st === st)
 
 /* ---------- Dibujo ---------- */
 const dibujo = Dibujos.de;
-const etiqueta = sec => sec === SIN_SECCION ? '' : `<span class="etiqueta ${SECCIONES[sec].clave}">${SECCIONES[sec].corto}</span>`;
+// No toca la pantalla si no hay cambios: así no se pierde una pulsación a medias.
+const escritos = new Map();
+const escribir = (id, html) => { if (escritos.get(id) !== html) { escritos.set(id, html); $(id).innerHTML = html; } };
+const chips = (accion, valores, actual) => valores.map(v => `<button data-${accion}="${v}" aria-pressed="${v === actual}">${SECCIONES[v]?.corto || v}</button>`).join('');
 // Tocar la tarjeta abre la edición; el círculo marca.
 const tarjeta = ([id, x]) => `<li${x.st === 'cart' ? ' class="hecho"' : ''}>${dibujo(x.name, secDe(x))}
   <button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span>${x.qty ? `<small>${esc(x.qty)}</small>` : ''}</button>
@@ -46,32 +50,61 @@ function pintar() {
   $('rf').textContent = faltan.length;
   $('rc').textContent = carro.length;
   $('filtros').hidden = presentes.length < 2;
-  $('filtros').innerHTML = ['Todos', ...presentes].map(s => `<button data-filtro="${s}" aria-pressed="${s === filtro}">${SECCIONES[s]?.corto || s}</button>`).join('');
-  $('list').innerHTML = faltan.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro).map(tarjeta).join('');
-  $('done').innerHTML = carro.map(tarjeta).join('');
+  escribir('filtros', chips('filtro', ['Todos', ...presentes], filtro));
+  escribir('list', faltan.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro).map(tarjeta).join(''));
+  escribir('done', carro.map(tarjeta).join(''));
   $('cart').hidden = !carro.length;
   $('empty').hidden = total > 0;
   sugerir();
+  pintarHoja();
   if (foco) document.querySelector(`[data-${foco[0]}="${CSS.escape(foco[1])}"]`)?.focus({ preventScroll: true });
 }
 
 function sugerir() {
-  const q = normalizar($('nuevo').value);
   // «Pan» no se sugiere si ya está «Pan de hogaza».
-  const enLista = [...con('need'), ...con('cart')].map(([, x]) => `${normalizar(x.name)} `);
-  const comprados = con('out').map(([, x]) => x).sort((a, b) => (b.n || 0) - (a.n || 0));
-  const conocidos = new Set(comprados.map(x => normalizar(x.name)));
-  const todos = [...comprados, ...BASICOS.filter(b => !conocidos.has(normalizar(b))).map(name => ({ name, sec: seccion(name) }))]
-    .filter(x => !enLista.some(n => n.startsWith(`${normalizar(x.name)} `)));
-  const html = l => l.map(x => `<button data-rapido="${esc(x.name)}">${dibujo(x.name, secDe(x))}<span>${esc(x.name)}</span>${MAS}</button>`).join('');
-  $('habituales').hidden = !todos.length;
-  for (const caja of document.querySelectorAll('[data-sug]')) {
-    const buscar = $('hoja').contains(caja) && q;
-    caja.innerHTML = html(todos.filter(x => !buscar || normalizar(x.name).includes(q)).slice(0, +caja.dataset.sug));
+  const enLista = [...con('need'), ...con('cart')].map(([, x]) => `${clave(x.name)} `);
+  const comprados = con('out').map(([, x]) => x).filter(x => x.n).sort((a, b) => b.n - a.n).map(x => x.name);
+  const nombres = [...new Map([...comprados, ...BASICOS].map(n => [clave(n), n])).values()]
+    .filter(n => !enLista.some(l => l.startsWith(`${clave(n)} `))).slice(0, 4);
+  $('habituales').hidden = !nombres.length;
+  escribir('sugeridos', nombres.map(n => `<button data-rapido="${esc(n)}">${dibujo(n, seccion(n))}<span>${esc(n)}</span>${MAS}</button>`).join(''));
+}
+
+/* ---------- Panel «Añadir» ---------- */
+const porClave = () => new Map([...almacen.items].map(([id, x]) => [clave(x.name), [id, x]]));
+const ultimos = () => [...almacen.items].sort(([, a], [, b]) => (b.t || 0) - (a.t || 0) || (b.n || 0) - (a.n || 0)).slice(0, 30).map(([id]) => id);
+
+// Sin texto: lo último que se añadió o el catálogo por secciones. Con texto: lo escrito tal cual y lo que se le parece.
+function pintarHoja() {
+  if (!$('hoja').open) return;
+  const mios = porClave(), p = interpretar($('nuevo').value);
+  const renglon = (name, clase = '', titulo = name) => {
+    const [, x] = mios.get(clave(name)) || [], si = x?.st === 'need';
+    const detalle = p?.qty || (si && x.qty);
+    return `<button class="renglon ${clase}" aria-pressed="${si}" data-poner="${esc(name)}">${dibujo(name, x ? secDe(x) : seccion(name))}<span>${esc(titulo)}${detalle ? ` <small>${esc(detalle)}</small>` : ''}</span><i>${si ? OK : MAS}</i></button>`;
+  };
+  const lista = (nombres, clase) => nombres.map(n => renglon(n, clase)).join('');
+  let html;
+  if (p) {
+    const hallados = buscar(p.name, [...mios.values()].map(([, x]) => x.name));
+    const exacto = hallados.some(n => clave(n) === clave(p.name));
+    html = (exacto ? '' : renglon(p.name, '', `Añadir «${p.name}»`)) + lista(hallados.slice(0, 40));
+  } else if (pestana === RECIENTES) {
+    const nombres = recientes.map(id => almacen.items.get(id)?.name).filter(Boolean);
+    const yaSalen = new Set(nombres.map(clave)), basicos = BASICOS.filter(n => !yaSalen.has(clave(n)));
+    html = (nombres.length ? `<h3>Últimos añadidos</h3>${lista(nombres)}` : '')
+      + (nombres.length < 8 && basicos.length ? `<h3>Lo más habitual</h3>${lista(basicos)}` : '');
+  } else {
+    const grupos = Object.entries(SECCIONES[pestana].grupos);
+    html = grupos.map(([g, titulo]) => {
+      const abierto = grupos.length === 1 || g === grupo;
+      return (grupos.length === 1 ? '' : `<button class="renglon" data-grupo="${g}" aria-expanded="${abierto}">${Dibujos.generica(g)}<span>${titulo}</span><i>${ABAJO}</i></button>`)
+        + (abierto ? lista(Catalogo.productos.filter(x => x.grupo === g).map(x => x.name), grupos.length > 1 ? 'dentro' : '') : '');
+    }).join('');
   }
-  const p = interpretar($('nuevo').value);
-  $('previa').hidden = !p;
-  if (p) $('previa').innerHTML = `${dibujo(p.name, seccion(p.name))}<span>${esc(p.name)}${p.qty ? ` · ${esc(p.qty)}` : ''}</span>${etiqueta(seccion(p.name))}`;
+  $('pestanas').hidden = !!p;
+  escribir('pestanas', chips('pestana', [RECIENTES, ...SECS.slice(0, -1)], pestana));
+  escribir('opciones', html);
 }
 
 function avisar(texto, alDeshacer) {
@@ -86,25 +119,39 @@ function avisar(texto, alDeshacer) {
 }
 
 /* ---------- Acciones ---------- */
-function anadir(texto) {
-  const p = almacen.listo && interpretar(texto);
-  if (!p) return;
-  const igual = [...almacen.items].find(([, x]) => normalizar(x.name) === normalizar(p.name));
+function anadir({ name, qty }) {
+  const igual = porClave().get(clave(name)), t = Date.now();
   if (igual) {
     const [id, x] = igual;
-    if (x.st === 'need' && (!p.qty || p.qty === x.qty)) return avisar(`${x.name} ya está en la lista`);
-    guardar(id, { ...x, qty: p.qty || (x.st === 'need' ? x.qty : ''), st: 'need' });
+    if (x.st === 'need' && (!qty || qty === x.qty)) return avisar(`${x.name} ya está`);
+    guardar(id, { ...x, qty: qty || (x.st === 'need' ? x.qty : ''), st: 'need', t });
   } else {
-    let id = normalizar(p.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'p';
+    let id = normalizar(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'p';
     if (almacen.items.has(id)) id += '-' + Math.random().toString(36).slice(2, 8);
-    guardar(id, { ...p, sec: seccion(p.name), st: 'need', n: 0 });
+    guardar(id, { name, qty, sec: seccion(name), st: 'need', n: 0, t });
   }
-  avisar(`Añadido: ${p.name}`);
+  avisar(`Añadido: ${name}`);
 }
-const vaciarCampo = () => { $('nuevo').value = ''; sugerir(); recordar(); };
+// Lo escrito ya se ha usado: se vacía el campo y lo nuevo pasa a ser lo más reciente.
+function vaciarCampo() {
+  $('nuevo').value = '';
+  recientes = ultimos();
+  $('opciones').scrollTop = 0;
+  pintarHoja();
+  $('nuevo').focus();
+  recordar();
+}
 // Botones − y + del panel de edición. Se desactivan si el texto no es una cantidad.
 const pasos = () => { for (const b of [$('menos'), $('mas')]) b.disabled = cambiarCantidad($('eq').value, +b.dataset.paso) === null; };
-function abrirHoja() { $('aviso').textContent = ''; $('toast').hidden = true; $('hoja').showModal(); $('nuevo').focus(); recordar(); }
+function abrirHoja() {
+  $('aviso').textContent = '';
+  $('toast').hidden = true;
+  recientes = ultimos();
+  $('hoja').showModal();
+  pintarHoja();
+  $('nuevo').focus();
+  recordar();
+}
 function abrirEdicion(id, valores) {
   const x = almacen.items.get(id);
   if (!x) return;
@@ -120,7 +167,16 @@ const ACCIONES = {
   editar: id => abrirEdicion(id),
   paso: n => { $('eq').value = cambiarCantidad($('eq').value, +n) || '1'; pasos(); recordar(); },
   filtro: s => { filtro = s; pintar(); recordar(); },
-  rapido: n => { anadir(n); vaciarCampo(); },
+  rapido: name => anadir({ name, qty: '' }),
+  // En el panel, tocar lo que ya está en la lista lo quita.
+  poner: name => {
+    const p = interpretar($('nuevo').value), [id, x] = porClave().get(clave(name)) || [];
+    if (x?.st === 'need' && !p?.qty) { guardar(id, { ...x, st: 'out' }); avisar(`Quitado: ${x.name}`); }
+    else anadir({ name, qty: p?.qty || '' });
+    if (p) vaciarCampo();
+  },
+  pestana: s => { pestana = s; grupo = null; recientes = ultimos(); $('opciones').scrollTop = 0; pintar(); recordar(); },
+  grupo: g => { grupo = grupo === g ? null : g; pintar(); document.querySelector(`[data-grupo="${g}"]`).scrollIntoView({ block: 'start' }); recordar(); },
 };
 document.addEventListener('click', e => {
   if (e.target.closest('[data-cerrar]') || e.target.matches('dialog')) {
@@ -133,8 +189,8 @@ document.addEventListener('click', e => {
 });
 $('estado').onclick = e => { e.preventDefault(); ($('cart').hidden ? $('principal') : $('cart')).scrollIntoView({ block: 'start' }); };
 $('abrir').onclick = abrirHoja;
-$('add').onsubmit = e => { e.preventDefault(); anadir($('nuevo').value); vaciarCampo(); $('nuevo').focus(); };
-$('nuevo').oninput = () => { $('aviso').textContent = ''; sugerir(); recordar(); };
+$('add').onsubmit = e => { e.preventDefault(); const p = almacen.listo && interpretar($('nuevo').value); if (p) anadir(p); vaciarCampo(); };
+$('nuevo').oninput = () => { $('aviso').textContent = ''; $('opciones').scrollTop = 0; pintarHoja(); recordar(); };
 $('clear').onclick = () => {
   const c = con('cart');
   c.forEach(([id, x]) => guardar(id, { ...x, st: 'out', n: (x.n || 0) + 1 }));
@@ -161,13 +217,14 @@ $('hoja').onclose = () => recordar();
 /* ---------- Conserva lo que se está escribiendo si la página se actualiza ---------- */
 let porAbrir = null;
 const hot = window.claude?.hot;
-function recordar() { hot?.snapshot?.(() => ({ t: $('nuevo').value, hoja: $('hoja').open, filtro, id: editando, v: [$('en').value, $('eq').value, $('es').value] })); }
+function recordar() { hot?.snapshot?.(() => ({ t: $('nuevo').value, hoja: $('hoja').open, filtro, pestana, grupo, id: editando, v: [$('en').value, $('eq').value, $('es').value] })); }
 function reabrir() {
   if (!porAbrir || !almacen.listo) return;
   const p = porAbrir;
   porAbrir = null;
   $('nuevo').value = p.t || '';
   if (p.filtro) filtro = p.filtro;
+  if (SECCIONES[p.pestana]) { pestana = p.pestana; grupo = p.grupo; }
   pintar();
   if (p.hoja) abrirHoja(); else if (p.id) abrirEdicion(p.id, p.v);
 }

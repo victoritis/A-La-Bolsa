@@ -37,7 +37,7 @@ En el ordenador:
 - `css/estilos.css`: diseño, colores de cada sección y modo oscuro.
 - `js/productos.js`: diccionario de más de 2.000 productos por grupos, a partir de Open Food Facts. No se muestra: da sección e imagen a lo que se escribe.
 - `js/catalogo.js`: secciones, reconocimiento de productos e interpretación de cantidades.
-- `js/almacen.js`: guardado de los productos.
+- `js/almacen.js`: guardado de los productos. Los cambios esperan en una cola que aguanta cortes de conexión y cierres de la página.
 - `js/ilustraciones.js`: dibujos de productos y composición de las imágenes genéricas de cada grupo.
 - `js/dibujos.js`: elige la imagen de cada producto y la prepara para mostrarla.
 - `js/app.js`: pantalla y acciones.

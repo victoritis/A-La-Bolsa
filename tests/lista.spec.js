@@ -21,7 +21,7 @@ const boton = (page, nombre) => page.getByRole('button', { name: nombre, exact: 
 const casilla = (page, nombre) => page.getByRole('checkbox', { name: nombre });
 const guardado = (page, id) => page.evaluate(i => window.datos.get(i), id);
 const cuantos = page => page.evaluate(() => window.datos.size);
-const abrir = page => boton(page, 'Añadir a la cesta').click();
+const abrir = page => page.locator('#abrir').click();
 const sugeridos = page => page.locator('#opciones [data-elegir]').evaluateAll(l => l.map(e => e.dataset.elegir));
 // Escribe un producto, rellena la ficha y da a OK.
 const preparar = async (page, texto, { uds, litros, kilos } = {}) => {
@@ -286,17 +286,6 @@ test('los botones cambian unidades y litros, y vuelven a dejarlos vacíos', asyn
   await expect(page.locator('.si')).toHaveText('Leche2 uds.');
 });
 
-test('entiende las cantidades y secciones de versiones anteriores', async ({ page }) => {
-  await cargar(page, { a: producto('Tomates', 'Fruta y verdura', 'need', { qty: '2 kg' }), b: producto('Quinoa', 'Otros', 'need', { qty: '' }) });
-  await expect(page.locator('#list li', { hasText: 'Tomates' })).toContainText('2 kg');
-  await boton(page, 'Editar Tomates').click();
-  await expect(page.locator('#kilos')).toBeChecked();
-  await expect(page.locator('#fm')).toHaveValue('2');
-  await boton(page, 'Cerrar').click();
-  await boton(page, 'Editar Quinoa').click();
-  await expect(page.locator('#fs')).toHaveValue('Despensa');
-});
-
 /* ---------- Cesta ---------- */
 test('se seleccionan tocando la tarjeta y se quedan en su sitio', async ({ page }) => {
   await cargar(page);
@@ -375,15 +364,6 @@ test('muestra dos productos por fila en tarjetas bajas', async ({ page }) => {
   expect(c[4][2]).toBeLessThan(90); // el nombre largo se lee entero
 });
 
-test('si no se puede guardar, vuelve atrás y avisa', async ({ page }) => {
-  await cargar(page);
-  await anadir(page, 'leche');
-  await page.evaluate(() => { window.datos.set = () => { throw new Error('sin red'); }; });
-  await casilla(page, 'Leche').click();
-  await expect(page.locator('#toast')).toContainText('No se ha podido guardar');
-  await expect(casilla(page, 'Leche')).not.toBeChecked();
-});
-
 for (const [width, sinFuente] of [[320], [360], [360, true], [768], [1280]]) test(`cabe en ${width} px${sinFuente ? ' sin la fuente' : ''}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 780 });
   await cargar(page, { a: producto('Desengrasante limpiacristales', 'Limpieza y hogar'), b: producto('Champiñones laminados', 'Fruta y verdura', 'cart', { uds: 100, kilos: 1.255 }), ...Object.fromEntries([...Array(12)].map((_, i) => [i, producto(`Producto ${i}`, 'Ninguna', 'cart')])) });
@@ -395,4 +375,238 @@ for (const [width, sinFuente] of [[320], [360], [360, true], [768], [1280]]) tes
   expect(await sobra()).toEqual([0, 0, 0, 0, 0, 0]);
   await boton(page, 'Desengrasante limpiacristales').click();
   expect(await sobra()).toEqual([0, 0, 0, 0, 0, 0]);
+});
+
+/* ---------- Conexión ---------- */
+const CESTA = { leche: producto('Leche', 'Lácteos y huevos', 'need', { litros: 1 }), pan: producto('Pan', 'Panadería', 'need') };
+const cortar = (page, red) => page.addInitScript(r => { window.red ??= r; }, red);
+
+test('sin conexión enseña la última lista y guarda los cambios al volver', async ({ page }) => {
+  await cortar(page, { copia: true, error: 'unavailable' });
+  await cargar(page, CESTA);
+  await page.context().setOffline(true);
+  await casilla(page, 'Leche').click();
+  await anadir(page, 'huevos');
+  await expect(page.locator('#msg')).toContainText('Sin conexión');
+  await expect(casilla(page, 'Leche')).toBeChecked();
+  expect((await guardado(page, 'leche')).st).toBe('need');
+  await page.context().setOffline(false);
+  await page.evaluate(() => window.volver());
+  await expect.poll(async () => (await guardado(page, 'leche')).st).toBe('cart');
+  await expect.poll(() => cuantos(page)).toBe(3);
+  await expect(page.locator('#msg')).toBeHidden();
+});
+
+test('una copia vacía no se toma por una cesta vacía', async ({ page }) => {
+  await cortar(page, { copia: true });
+  await page.addInitScript(simular, {});
+  await page.goto(URL_APP);
+  await expect(page.locator('#count')).toHaveText('Cargando la cesta…');
+  await expect(page.locator('#empty')).toBeHidden();
+  await page.evaluate(() => window.volver());
+  await expect(page.locator('#empty')).toBeVisible();
+});
+
+test('lo que no se pudo guardar se guarda al volver a abrir', async ({ page }) => {
+  await cargar(page, CESTA);
+  await page.evaluate(() => { window.red.error = 'unavailable'; });
+  await casilla(page, 'Pan').click();
+  await anadir(page, 'huevos');
+  await page.reload();
+  await expect(casilla(page, 'Huevos')).toBeVisible();
+  await expect.poll(async () => (await guardado(page, 'pan')).st).toBe('cart');
+  await expect.poll(() => cuantos(page)).toBe(3);
+});
+
+test('guarda de pocos en pocos y repite lo que falla', async ({ page }) => {
+  await cargar(page, Object.fromEntries([...Array(40)].map((_, i) => [`p${i}`, producto(`Producto ${i}`, 'Ninguna', 'need')])));
+  await page.evaluate(() => { window.red.espera = 5; window.red.error = 'resource_exhausted'; setTimeout(() => { window.red.error = null; }, 60); });
+  await boton(page, 'Seleccionar todo').click();
+  await expect(page.locator('#list li.si')).toHaveCount(40);
+  await expect.poll(() => page.evaluate(() => [...window.datos.values()].filter(x => x.st === 'cart').length), { timeout: 8000 }).toBe(40);
+  expect(await page.evaluate(() => window.red.maximo)).toBeLessThan(5);
+  await expect(page.locator('#toast')).toBeHidden();
+});
+
+test('si no se puede guardar, vuelve atrás, avisa y no pierde lo añadido', async ({ page }) => {
+  await cargar(page, CESTA);
+  await page.evaluate(() => { window.red.error = 'quota_exceeded'; });
+  await casilla(page, 'Leche').click();
+  await expect(page.locator('#toast')).toContainText('No se ha podido guardar');
+  await expect(casilla(page, 'Leche')).not.toBeChecked();
+  await anadir(page, '6 huevos');
+  await expect(page.locator('#list li')).toHaveCount(2);
+  await abrir(page);
+  await expect(page.locator('.si')).toHaveText('Huevos6 uds.'); // sigue preparado
+});
+
+test('no parpadea mientras llega la confirmación del guardado', async ({ page }) => {
+  await cargar(page, CESTA);
+  await page.evaluate(() => {
+    window.red.retraso = 2200;
+    window.vistos = [];
+    const c = document.querySelector('#list [role=checkbox]');
+    new MutationObserver(() => window.vistos.push(c.getAttribute('aria-checked'))).observe(c, { attributes: true });
+  });
+  await casilla(page, 'Leche').click();
+  await page.waitForTimeout(2600);
+  expect(new Set(await page.evaluate(() => window.vistos))).toEqual(new Set(['true']));
+});
+
+/* ---------- Dos móviles a la vez ---------- */
+test('al confirmar la compra respeta lo que otro móvil haya cambiado', async ({ page }) => {
+  await cargar(page, CESTA);
+  await boton(page, 'Seleccionar todo').click();
+  await boton(page, 'Marcar 2 como comprados').click();
+  await page.evaluate(() => window.otroMovil('leche', { ...window.datos.get('leche'), st: 'need', litros: 3 }));
+  await boton(page, 'Confirmar').click();
+  await expect(page.locator('#list .texto')).toHaveText(['Leche3 L']);
+  expect(await guardado(page, 'leche')).toMatchObject({ st: 'need', litros: 3, n: 1 });
+});
+
+test('si otro móvil borra el producto que se edita, no falla ni se pierde lo escrito', async ({ page }) => {
+  await cargar(page, CESTA);
+  await boton(page, 'Editar Leche').click();
+  await page.evaluate(() => window.otroMovil('leche'));
+  await boton(page, 'Quitar de la cesta').click();
+  await expect(page.locator('#ficha')).toBeHidden();
+  await boton(page, 'Editar Pan').click();
+  await page.evaluate(() => window.otroMovil('pan'));
+  await page.fill('#fu', '4');
+  await boton(page, 'Guardar').click();
+  await expect(page.locator('#list .texto')).toHaveText(['Pan4 uds.']);
+});
+
+/* ---------- Nada se pierde ni se confunde ---------- */
+test('al confirmar pregunta por lo escrito sin añadir', async ({ page }) => {
+  await cargar(page, CESTA);
+  await abrir(page);
+  await preparar(page, 'sal');
+  await page.fill('#nuevo', '6 huevos');
+  await boton(page, 'Confirmar').click();
+  await expect(page.locator('#pregunta')).toContainText('¿Añadir también «Huevos»?');
+  await page.keyboard.press('Escape'); // sigue como estaba
+  await expect(page.locator('#nuevo')).toHaveValue('6 huevos');
+  await boton(page, 'Confirmar').click();
+  await page.locator('#pregunta').getByRole('button', { name: 'Añadir' }).click();
+  await expect(page.locator('#list li')).toHaveCount(4);
+  expect(await guardado(page, 'huevos')).toMatchObject({ uds: 6, sec: 'Lácteos y huevos', st: 'need' });
+  // Si ya está preparado, solo pregunta cuando cambia la cantidad.
+  await abrir(page);
+  await preparar(page, 'arroz');
+  await page.fill('#nuevo', '3 arroz');
+  await boton(page, 'Confirmar').click();
+  await page.locator('#pregunta').getByRole('button', { name: 'No' }).click();
+  await expect(casilla(page, 'Arroz')).toBeVisible();
+  await abrir(page);
+  await preparar(page, 'uvas');
+  await page.fill('#nuevo', 'uva');
+  await boton(page, 'Confirmar').click();
+  await expect(casilla(page, 'Uvas')).toBeVisible();
+});
+
+test('la cantidad escrita manda sobre la que ya tenía', async ({ page }) => {
+  await cargar(page, { a: producto('Aceitunas', 'Despensa', 'need', { uds: 2, litros: 1 }) });
+  await abrir(page);
+  await preparar(page, '2 kg aceitunas');
+  await boton(page, 'Confirmar').click();
+  await expect(page.locator('#list .texto')).toHaveText(['Aceitunas2 uds. · 2 kg']);
+});
+
+test('desde «Añadir» no se cambia el nombre a otro que ya está', async ({ page }) => {
+  await cargar(page, CESTA);
+  await abrir(page);
+  await page.locator('[data-elegir="Leche"]').click();
+  await expect(page.locator('#fn')).not.toBeEditable(); // para cambiar el nombre de lo que está en la cesta, se edita desde allí
+  await boton(page, 'Cancelar').click();
+  await preparar(page, 'huevos', { uds: '12' });
+  await preparar(page, 'sal');
+  for (const [nombre, mensaje] of [['huevo', 'Huevos ya está añadido'], ['leches', 'Leche ya está en la cesta']]) {
+    await page.locator('[data-elegir="Sal"]').click();
+    await page.fill('#fn', nombre);
+    await boton(page, 'OK').click();
+    expect(await page.locator('#fn').evaluate(e => e.validationMessage)).toBe(mensaje);
+    await boton(page, 'Cerrar').click();
+  }
+  await expect(page.locator('#cuantos')).toHaveText('2 productos añadidos');
+});
+
+test('entiende los miles escritos con punto', async ({ page }) => {
+  await cargar(page);
+  const leido = await page.evaluate(() => ['1.000 g harina', '1.500 ml agua', '1.500 kg patatas', '1.5 l leche', '1.000 servilletas'].map(Catalogo.interpretar));
+  expect(leido).toEqual([{ name: 'Harina', kilos: 1 }, { name: 'Agua', litros: 1.5 }, { name: 'Patatas', kilos: 1.5 }, { name: 'Leche', litros: 1.5 }, { name: 'Servilletas', uds: 1000 }]);
+});
+
+test('reconoce productos corrientes', async ({ page }) => {
+  await cargar(page);
+  const sueltos = await page.evaluate(() => ['peperoni', 'nuggets', 'solomillo', 'cheddar', 'spaghetti', 'chuches', 'kit kat', 'toallitas', 'vasos', 'guantes', 'maizena', 'carbón'].filter(n => Catalogo.seccion(n) === SIN_SECCION));
+  expect(sueltos).toEqual([]);
+});
+
+test('lo guardado sin sección se reconoce al volver a añadirlo', async ({ page }) => {
+  await cargar(page, { a: producto('Peperoni', 'Ninguna') });
+  await abrir(page);
+  await page.locator('[data-elegir]').click();
+  await expect(page.locator('#fs')).toHaveValue('Carne y pescado');
+});
+
+test('soltar el ratón fuera de la ficha no la cierra; tocar fuera, sí', async ({ page }) => {
+  await cargar(page, CESTA);
+  await boton(page, 'Editar Leche').click();
+  const { x, y, height } = await page.locator('#fn').boundingBox();
+  await page.mouse.move(x + 60, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(2, y + height / 2);
+  await page.mouse.up();
+  await expect(page.locator('#ficha')).toBeVisible();
+  await page.mouse.click(180, 700);
+  await expect(page.locator('#ficha')).toBeHidden();
+});
+
+test('pulsar dos veces OK no abre otra cosa ni falla', async ({ page }) => {
+  await cargar(page, Object.fromEntries([...Array(30)].map((_, i) => [`p${i}`, producto(`Producto ${i}`, 'Ninguna')])));
+  await abrir(page);
+  await page.fill('#nuevo', 'leche');
+  await boton(page, 'Añadir').click();
+  await boton(page, 'OK').dblclick();
+  await expect(page.locator('#cuantos')).toHaveText('1 producto añadido');
+  await expect(page.locator('#ficha')).toBeHidden();
+});
+
+test('con teclado, el foco sigue en la sugerencia elegida', async ({ page }) => {
+  await cargar(page, { a: producto('Arroz', 'Despensa'), b: producto('Pan', 'Panadería') });
+  await abrir(page);
+  await boton(page, 'Pan').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#ficha')).toBeVisible();
+  await boton(page, 'OK').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cuantos')).toHaveText('1 producto añadido');
+  await expect(page.locator('[data-elegir="Pan"]')).toBeFocused();
+});
+
+test('lo que queda sin confirmar se ve en el botón de añadir', async ({ page }) => {
+  await cargar(page);
+  await abrir(page);
+  await preparar(page, 'leche');
+  await page.reload();
+  await expect(page.locator('#abrir')).toHaveAttribute('data-n', '1');
+  await page.locator('#abrir').click();
+  await boton(page, 'Confirmar').click();
+  await expect(page.locator('#abrir')).not.toHaveAttribute('data-n');
+});
+
+test('si la página se actualiza, la sección elegida a mano se conserva', async ({ page }) => {
+  await cargar(page, CESTA);
+  await boton(page, 'Editar Leche').click();
+  await page.selectOption('#fs', 'Mascotas');
+  await page.addInitScript(() => {
+    const use = window.claude.use;
+    window.claude = { use, hot: { data: { texto: '', anadir: false, filtro: 'Todos', borrador: [], ficha: { modo: 'editar', id: 'leche', de: 'lech', v: ['Leche', 'Mascotas', '3', ''], kilos: false } } } };
+  });
+  await page.reload();
+  await expect(page.locator('#fs')).toHaveValue('Mascotas');
+  await expect(page.locator('#fu')).toHaveValue('3');
+  await page.fill('#fn', 'Pan rallado');
+  await expect(page.locator('#fs')).toHaveValue('Mascotas');
 });

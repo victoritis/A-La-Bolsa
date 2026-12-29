@@ -40,18 +40,18 @@ window.Catalogo = (() => {
   for (const [grupo, lista] of Object.entries(OTROS_NOMBRES)) for (const n of lista.split(';')) if (!porClave.has(clave(n))) porClave.set(clave(n), { grupo });
 
   // Busca el principio más largo del nombre que esté en el índice: «Leche entera Asturiana» → «leche entera».
-  const porPrincipio = (indice, r) => {
-    for (let n = r.length; n > 0; n--) { const v = indice.get(r.slice(0, n).join(' ')); if (v) return v; }
+  const porPrincipio = (indice, r, minimo = 1) => {
+    for (let n = r.length; n >= minimo; n--) { const v = indice.get(r.slice(0, n).join(' ')); if (v) return v; }
     return null;
   };
-  // «Bolsa de patatas»: si no se conoce tal cual, se mira lo que lleva dentro.
+  // «Bolsa de patatas»: si no se conoce tal cual, se mira lo que lleva dentro. «Bolsas» a secas son bolsas.
   const ENVASES = new Set('bolsa bote lata paquete caja botella brik tarro sobre pack tarrina bandeja malla'.split(' ').map(raiz));
   const contenido = r => ENVASES.has(r[0]) ? r.slice(1) : [];
   const recordar = f => { const m = new Map(); return n => { if (!m.has(n)) m.set(n, f(n)); return m.get(n); }; };
   const grupo = recordar(nombre => {
-    const r = raices(nombre), p = porPrincipio(porClave, r);
+    const r = raices(nombre), dentro = contenido(r), p = porPrincipio(porClave, r, dentro.length ? 2 : 1);
     if (p) return p.grupo;
-    const g = porPrincipio(porClave, contenido(r))?.grupo || null;
+    const g = (porPrincipio(porClave, dentro) || porPrincipio(porClave, r))?.grupo || null;
     return r[0] === 'lata' && /^(pescado|verdura)$/.test(g) ? 'conserva' : g;
   });
   const seccion = nombre => seccionDe[grupo(nombre)] || SIN_SECCION;
@@ -99,6 +99,9 @@ window.Catalogo = (() => {
   const CANTIDAD = new RegExp(`^(\\d+(?:[.,/]\\d+)?)\\s*(?:${MEDIDA})?\\s+(?:de\\s+)?(\\D.*)$`, 'i');
   const SOLO_CANTIDAD = new RegExp(`^(\\d+(?:[.,/]\\d+)?\\s*)?(${MEDIDA})?( de)?$`, 'i');
 
+  // «1.000 g» son mil gramos, pero «1.500 kg» es kilo y medio.
+  const decimal = (cifra, miles) => cifra.replace(/^(\d{1,3})\.(\d{3})$/, miles ? '$1$2' : '$1.$2').replace(',', '.');
+
   // «2 kg patatas» → { name: 'Patatas', kilos: 2 }; «leche x6» → { name: 'Leche', uds: 6 }. Sin producto, null.
   const interpretar = texto => {
     let t = texto.replace(/\s+/g, ' ').trim(), m;
@@ -106,7 +109,8 @@ window.Catalogo = (() => {
     for (const [de, a] of PALABRAS) if (de.test(t + ' ')) { t = (t + ' ').replace(de, a).trim(); break; }
     const hayNumero = /\d/.test(t);
     if ((m = t.match(CANTIDAD))) {
-      const [a, b] = m[1].replace(',', '.').split('/'), [campo, veces] = MEDIDAS[(m[2] || 'x').toLowerCase().replace(/s$/, '')];
+      const [campo, veces] = MEDIDAS[(m[2] || 'x').toLowerCase().replace(/s$/, '')];
+      const [a, b] = decimal(m[1], campo === 'uds' || veces < 1).split('/');
       cantidad[campo] = Math.round(a / (+b || 1) * veces * 1000) / 1000;
       t = m[3];
     } else if ((m = t.match(/^(.+?)\s+x\s?(\d+)$/i))) { t = m[1]; cantidad.uds = +m[2]; }
@@ -116,5 +120,5 @@ window.Catalogo = (() => {
     return { name: p?.name && normalizar(p.name) === normalizar(t) ? p.name : t[0].toUpperCase() + t.slice(1), ...cantidad };
   };
 
-  return { normalizar, clave, grupo, seccion, ilustracion, coincide, alPeso, interpretar };
+  return { normalizar, clave, grupo, seccion, ilustracion, coincide, alPeso, decimal, interpretar };
 })();

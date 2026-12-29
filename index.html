@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>A la bolsa</title>
-<meta name="claude:search" content="Aplicación de lista de la compra para el móvil, en español. Se añaden productos con su cantidad desde los últimos añadidos, un buscador o un catálogo por secciones del supermercado, y se marcan al echarlos al carro. Tarjetas pequeñas con ilustraciones, dos por fila, sobre fondo crema con detalles verdes. También: lista del súper, shopping list, grocery list.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Aplicación de lista de la compra para el móvil, en español. Se añaden varios productos seguidos desde un buscador que sugiere los ya añadidos otras veces, con unidades y litros o kilos opcionales, y se confirman juntos para pasar a la cesta. Tarjetas pequeñas con ilustraciones, dos por fila, sobre fondo crema con detalles verdes. También: cesta de la compra, lista del súper, shopping list, grocery list.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
@@ -47,37 +47,60 @@
     <button id="clear" class="principal">Terminar compra</button>
   </aside>
 
-  <section id="habituales" hidden>
-    <h2>No olvides</h2>
-    <div class="rapidos" id="sugeridos"></div>
-  </section>
 <div id="pie"><button id="abrir" class="principal" disabled>
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Añadir producto
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Añadir a la cesta
 </button></div>
 </main>
 
 
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Deshacer</button></div>
 
-<dialog id="hoja" aria-labelledby="ht">
-  <div class="cabeza"><h2 id="ht">Añadir</h2><p id="aviso" role="status"></p><button class="cerrar" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <form id="add" autocomplete="off">
-    <input id="nuevo" aria-label="Producto y cantidad" placeholder="Ej.: 2 kg patatas" maxlength="80" enterkeyhint="done">
-    <button class="principal">Añadir</button>
+<dialog id="anadir" aria-labelledby="ta">
+  <div class="cabecera">
+    <button type="button" id="volver" class="icono" aria-label="Volver a la cesta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+    <h2 id="ta">Añadir a la cesta</h2>
+  </div>
+  <form id="buscador" autocomplete="off">
+    <div class="campo">
+      <span id="lupa"></span>
+      <input id="nuevo" aria-label="Producto" placeholder="¿Qué necesitas?" maxlength="60" enterkeyhint="next">
+      <button type="button" id="borrar" class="icono" aria-label="Borrar lo escrito" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+    </div>
+    <button id="poner" class="principal" disabled>Añadir</button>
   </form>
-  <nav id="pestanas" class="chips" aria-label="Recientes y secciones"></nav>
   <div id="opciones"></div>
+  <div id="contador" hidden>
+    <p role="status"><b id="cuantos"></b><small id="cuales"></small></p>
+    <button type="button" id="confirmar" class="principal" aria-label="Confirmar">Confirmar</button>
+  </div>
 </dialog>
 
-<dialog id="dlg" aria-labelledby="dh">
-  <div class="cabeza"><h2 id="dh">Editar producto</h2><button class="cerrar" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <form id="ef">
-    <label>Producto<input id="en" maxlength="80" required></label>
-    <label for="eq">Cantidad</label>
-    <div class="pasos"><button type="button" id="menos" data-paso="-1" aria-label="Menos cantidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><input id="eq" maxlength="20" placeholder="1"><button type="button" id="mas" data-paso="1" aria-label="Más cantidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-    <label>Sección<select id="es"></select></label>
-    <div class="acciones"><button type="button" id="del" class="peligro">Eliminar</button><button class="principal">Guardar</button></div>
+<dialog id="ficha" aria-label="Producto" tabindex="-1">
+  <form id="ff" autocomplete="off">
+    <div class="quien">
+      <div id="fd"></div>
+      <input id="fn" aria-label="Nombre" maxlength="60" required>
+      <label class="etiqueta" id="fe"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg><select id="fs" aria-label="Sección"></select></label>
+      <button type="button" class="icono" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+    </div>
+    <div class="caja">
+      <div class="linea">
+        <label for="fu">Unidades</label>
+        <div class="pasos"><button type="button" data-paso="-1" data-campo="fu" aria-label="Menos unidades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><input id="fu" inputmode="numeric" maxlength="6" enterkeyhint="done"><button type="button" data-paso="1" data-campo="fu" aria-label="Más unidades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      </div>
+      <div class="linea">
+        <div class="medida"><input type="radio" name="medida" id="litros" checked><label for="litros">Litros</label><input type="radio" name="medida" id="kilos"><label for="kilos">Kilos</label></div>
+        <div class="pasos"><button type="button" data-paso="-0.5" data-campo="fm" aria-label="Menos cantidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><input id="fm" inputmode="decimal" maxlength="6" enterkeyhint="done"><button type="button" data-paso="0.5" data-campo="fm" aria-label="Más cantidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      </div>
+    </div>
+    <div class="acciones"><button type="button" id="fq" class="secundario"></button><button id="fok" class="principal">OK</button></div>
   </form>
+</dialog>
+
+<dialog id="pregunta" aria-labelledby="pt" aria-describedby="px">
+  <h2 id="pt"></h2>
+  <p id="px"></p>
+  <div class="acciones"><button type="button" id="pno" class="secundario"></button><button type="button" id="psi" class="principal"></button></div>
 </dialog>
 
 <script src="js/ilustraciones.js"></script>

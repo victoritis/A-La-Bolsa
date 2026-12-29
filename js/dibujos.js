@@ -11,11 +11,11 @@ window.Dibujos = (() => {
   const de = (nombre, sec) => {
     const i = Catalogo.ilustracion(nombre);
     if (i) return recuadro(ILUSTRACIONES[i].fondo, direccion(i, () => pieza(i)));
-    return generica(Catalogo.grupo(nombre) || Object.keys(SECCIONES[sec].grupos)[0]);
+    return generica(Catalogo.grupo(nombre) || SECCIONES[sec].grupos[0]);
   };
   const generica = g => {
     const { fondo, partes } = GENERICAS[g];
     return recuadro(fondo, direccion('g-' + g, () => partes.map(([i, x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${pieza(i)}</g>`).join('')));
   };
-  return { de, generica };
+  return { de };
 })();

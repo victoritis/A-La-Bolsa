@@ -4,19 +4,19 @@ Lista de la compra para el móvil. El objetivo final es que todos los móviles d
 
 ## Pantallas
 
-Hay una pantalla principal y dos paneles que se abren sobre ella: «Añadir» y «Editar producto».
+Al entrar se ve la cesta. «Añadir a la cesta» abre un apartado para meter varios productos seguidos: se escribe cada uno, se indican unidades y litros o kilos si hace falta y, al confirmar, pasan todos a la cesta. Solo se sugiere lo que ya se ha añadido alguna vez.
 
-| Lista | Carro y resumen | Lista vacía |
+| Cesta | Añadir: últimos añadidos | Añadir: al escribir |
 |---|---|---|
-| ![Lista de la compra](docs/capturas/1-lista.jpg) | ![Carro y resumen](docs/capturas/2-carro.jpg) | ![Lista vacía](docs/capturas/8-vacia.jpg) |
-| **Añadir: recientes** | **Añadir: buscar** | **Añadir: secciones** |
-| ![Últimos añadidos](docs/capturas/3-recientes.jpg) | ![Búsqueda](docs/capturas/4-buscar.jpg) | ![Secciones](docs/capturas/5-secciones.jpg) |
-| **Añadir: productos** | **Editar** | **Modo oscuro** |
-| ![Productos de una sección](docs/capturas/6-productos.jpg) | ![Editar producto](docs/capturas/7-editar.jpg) | ![Modo oscuro](docs/capturas/9-oscuro.jpg) |
+| ![Cesta](docs/capturas/1-cesta.jpg) | ![Últimos añadidos](docs/capturas/2-anadir.jpg) | ![Sugerencias al escribir](docs/capturas/3-buscar.jpg) |
+| **Añadir: cantidad** | **Añadir: confirmar** | **Editar** |
+| ![Unidades y litros](docs/capturas/4-cantidad.jpg) | ![Varios productos por confirmar](docs/capturas/5-confirmar.jpg) | ![Editar producto](docs/capturas/8-editar.jpg) |
+| **Cesta vacía** | **Modo oscuro** | |
+| ![Cesta vacía](docs/capturas/9-vacia.jpg) | ![Modo oscuro](docs/capturas/10-oscuro.jpg) | |
 
 En el ordenador:
 
-![Vista de ordenador](docs/capturas/10-ordenador.jpg)
+![Vista de ordenador](docs/capturas/11-ordenador.jpg)
 
 `npm run capturas` las vuelve a generar.
 
@@ -31,8 +31,8 @@ En el ordenador:
 
 - `index.html`: estructura de la página.
 - `css/estilos.css`: diseño, colores de cada sección y modo oscuro.
-- `js/productos.js`: catálogo de más de 2.000 productos por grupos, a partir de Open Food Facts.
-- `js/catalogo.js`: secciones, búsqueda en el catálogo e interpretación de cantidades.
+- `js/productos.js`: diccionario de más de 2.000 productos por grupos, a partir de Open Food Facts. No se muestra: da sección e imagen a lo que se escribe.
+- `js/catalogo.js`: secciones, reconocimiento de productos e interpretación de cantidades.
 - `js/almacen.js`: guardado de los productos.
 - `js/ilustraciones.js`: dibujos de productos y composición de las imágenes genéricas de cada grupo.
 - `js/dibujos.js`: elige la imagen de cada producto y la prepara para mostrarla.
@@ -50,4 +50,4 @@ npm test
 
 ## Licencias
 
-El catálogo parte de las categorías de [Open Food Facts](https://world.openfoodfacts.org) (ODbL). Detalles de esta y de las demás en [LICENCIAS.md](LICENCIAS.md).
+El diccionario parte de las categorías de [Open Food Facts](https://world.openfoodfacts.org) (ODbL). Detalles de esta y de las demás en [LICENCIAS.md](LICENCIAS.md).

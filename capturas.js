@@ -4,38 +4,50 @@ const { pathToFileURL } = require('url');
 const path = require('path');
 const simular = require('./tests/almacen-simulado');
 
-const EJEMPLO = [
-  ['Tomates', '1 kg', 'Fruta y verdura'], ['Plátanos', '6', 'Fruta y verdura'], ['Lechuga', '', 'Fruta y verdura'], ['Carne picada', '500 g', 'Carne y pescado'],
-  ['Merluza', '', 'Carne y pescado'], ['Leche', '6', 'Lácteos y huevos'], ['Huevos', '12', 'Lácteos y huevos'], ['Yogures', '', 'Lácteos y huevos'], ['Pan de molde', '', 'Panadería'],
-  ['Macarrones', '2', 'Despensa'], ['Café molido', '', 'Despensa'], ['Aceite de oliva', '1 l', 'Despensa'], ['Pizza barbacoa', '', 'Platos preparados'], ['Agua mineral', '6', 'Bebidas'],
-  ['Detergente', '', 'Limpieza y hogar'], ['Papel higiénico', '', 'Higiene'], ['Pienso para gatos', '', 'Mascotas'], ['Regalo para Ana', '', 'Ninguna'],
+const EN_CESTA = [
+  ['Tomates', 'Fruta y verdura', { kilos: 1 }], ['Plátanos', 'Fruta y verdura', { uds: 6 }], ['Lechuga', 'Fruta y verdura'], ['Carne picada', 'Carne y pescado', { kilos: 0.5 }],
+  ['Merluza', 'Carne y pescado'], ['Leche', 'Lácteos y huevos', { uds: 6 }], ['Huevos', 'Lácteos y huevos', { uds: 12 }], ['Yogures', 'Lácteos y huevos'],
+  ['Pan de molde', 'Panadería'], ['Macarrones', 'Despensa', { uds: 2 }], ['Café molido', 'Despensa'], ['Aceite de oliva', 'Despensa', { litros: 1 }],
+  ['Detergente', 'Limpieza y hogar'], ['Regalo para Ana', 'Ninguna'],
 ];
-const EN_CARRO = ['Lechuga', 'Yogures', 'Macarrones'];
-const datos = Object.fromEntries(EJEMPLO.map(([name, qty, sec], i) => [`p${i}`, { name, qty, sec, st: EN_CARRO.includes(name) ? 'cart' : 'need', n: 1, t: i * 7919 % 97 }]));
+const DE_ANTES = [
+  ['Patatas', 'Fruta y verdura'], ['Pan', 'Panadería'], ['Queso rallado', 'Lácteos y huevos'], ['Papel higiénico', 'Higiene'], ['Agua mineral', 'Bebidas'], ['Pizza barbacoa', 'Platos preparados'],
+  ['Manzanas', 'Fruta y verdura'], ['Cerveza', 'Bebidas'], ['Pavo en lonchas', 'Carne y pescado'], ['Pienso para gatos', 'Mascotas'], ['Arroz', 'Despensa'], ['Zumo de naranja', 'Bebidas'],
+];
+const datos = Object.fromEntries([...EN_CESTA.map(p => [...p.slice(0, 2), p[2] || {}, 'need']), ...DE_ANTES.map(p => [...p, {}, 'out'])]
+  .map(([name, sec, cantidad, st], i) => [`p${i}`, { name, sec, ...cantidad, st, n: 1, t: 100 - i }]));
 
-const abrir = p => p.click('#abrir');
-const pestana = (p, nombre) => p.locator('#pestanas').getByRole('button', { name: nombre }).click();
+const anadir = async (p, ...productos) => {
+  await p.click('#abrir');
+  for (const [texto, uds, medida] of productos) {
+    await p.fill('#nuevo', texto);
+    await p.click('#poner');
+    if (uds) await p.fill('#fu', uds);
+    if (medida) await p.fill('#fm', medida);
+    await p.click('#fok');
+  }
+};
 const PANTALLAS = {
-  '1-lista': {},
-  '2-carro': { ver: p => p.evaluate(() => scrollTo(0, 1e5)) },
-  '3-recientes': { ver: abrir },
-  '4-buscar': { ver: async p => { await abrir(p); await p.fill('#nuevo', '2 kg pat'); } },
-  '5-secciones': { ver: async p => { await abrir(p); await pestana(p, 'Despensa'); } },
-  '6-productos': { ver: async p => { await abrir(p); await pestana(p, 'Fruta y verdura'); await p.click('[data-grupo=fruta]'); } },
-  '7-editar': { ver: p => p.getByRole('button', { name: 'Editar Leche' }).click() },
-  '8-vacia': { datos: {} },
-  '9-oscuro': { colorScheme: 'dark' },
-  '10-ordenador': { viewport: { width: 1280, height: 800 } },
+  '1-cesta': {},
+  '2-anadir': { ver: p => anadir(p) },
+  '3-buscar': { ver: async p => { await anadir(p, ['cerveza', '6'], ['zumo de piña', '', '1']); await p.fill('#nuevo', 'pa'); } },
+  '4-cantidad': { ver: async p => { await anadir(p); await p.fill('#nuevo', 'leche de avena'); await p.click('#poner'); await p.fill('#fm', '0,5'); } },
+  '5-confirmar': { ver: async p => { await anadir(p, ['cerveza', '6'], ['patatas', '', '2'], ['zumo de piña', '', '1']); await p.locator('#nuevo').blur(); } },
+  '8-editar': { ver: p => p.getByRole('button', { name: 'Editar Leche', exact: true }).click() },
+  '9-vacia': { datos: {} },
+  '10-oscuro': { colorScheme: 'dark' },
+  '11-ordenador': { viewport: { width: 1280, height: 800 }, hasTouch: false },
 };
 
 (async () => {
   const navegador = await chromium.launch();
   await Promise.all(Object.entries(PANTALLAS).map(async ([nombre, { ver, datos: propios = datos, ...opciones }]) => {
-    const p = await navegador.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...opciones });
+    const p = await navegador.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, ...opciones });
     await p.addInitScript(simular, propios);
     await p.goto(pathToFileURL(path.join(__dirname, 'index.html')).href);
     await p.locator('#abrir:enabled').waitFor();
     await ver?.(p);
+    await p.waitForTimeout(400); // deja acabar las transiciones
     await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]));
     await p.screenshot({ path: path.join(__dirname, 'docs', 'capturas', `${nombre}.jpg`), type: 'jpeg', quality: 85 });
   }));

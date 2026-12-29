@@ -1,22 +1,19 @@
 // Secciones en el orden en que se recorre el supermercado. Para cambiarlo, mueve las líneas.
-// grupos: los de productos.js que incluye y su nombre; el primero da la imagen si no se conoce el producto.
+// color: el de su etiqueta en estilos.css. grupos: los de productos.js que incluye; el primero da la imagen si no se conoce el producto.
 window.SIN_SECCION = 'Ninguna';
 window.SECCIONES = {
-  'Fruta y verdura': { corto: 'Fruta y verdura', grupos: { verdura: 'Verdura', fruta: 'Fruta' } },
-  'Carne y pescado': { corto: 'Carne y pescado', grupos: { carne: 'Carne', embutido: 'Embutido y fiambre', pescado: 'Pescado y marisco' } },
-  'Lácteos y huevos': { corto: 'Lácteos', grupos: { leche: 'Leche, nata y mantequilla', huevos: 'Huevos', yogur: 'Yogures y postres', queso: 'Queso' } },
-  'Panadería': { corto: 'Panadería', grupos: { pan: 'Pan', bolleria: 'Bollería y tartas' } },
-  'Despensa': { corto: 'Despensa', grupos: {
-    conserva: 'Conservas y encurtidos', grano: 'Arroz, pasta y legumbres', cafe: 'Café e infusiones', desayuno: 'Desayuno y untables', dulce: 'Galletas y dulces',
-    aperitivo: 'Aperitivos y frutos secos', salsa: 'Salsas', aceite: 'Aceite y vinagre', especia: 'Especias y sal',
-  } },
-  'Platos preparados': { corto: 'Preparados', grupos: { plato: 'Platos y ensaladas', sopa: 'Sopas, caldos y cremas' } },
-  'Bebidas': { corto: 'Bebidas', grupos: { bebida: 'Agua, zumos y refrescos', alcohol: 'Cerveza, vino y licores' } },
-  'Congelados': { corto: 'Congelados', grupos: { congelado: 'Congelados' } },
-  'Limpieza y hogar': { corto: 'Hogar', grupos: { limpieza: 'Limpieza', hogar: 'Cocina y casa' } },
-  'Higiene': { corto: 'Higiene', grupos: { higiene: 'Aseo personal', botiquin: 'Botiquín', bebe: 'Bebé' } },
-  'Mascotas': { corto: 'Mascotas', grupos: { mascota: 'Mascotas' } },
-  [SIN_SECCION]: { corto: 'Sin sección', grupos: { ninguno: '' } },
+  'Fruta y verdura': { color: 'verde', grupos: ['verdura', 'fruta'] },
+  'Carne y pescado': { color: 'rojo', grupos: ['carne', 'embutido', 'pescado'] },
+  'Lácteos y huevos': { corto: 'Lácteos', color: 'azul', grupos: ['leche', 'huevos', 'yogur', 'queso'] },
+  'Panadería': { color: 'naranja', grupos: ['pan', 'bolleria'] },
+  'Despensa': { color: 'teja', grupos: ['conserva', 'grano', 'cafe', 'desayuno', 'dulce', 'aperitivo', 'salsa', 'aceite', 'especia'] },
+  'Platos preparados': { corto: 'Preparados', color: 'amarillo', grupos: ['plato', 'sopa'] },
+  'Bebidas': { color: 'turquesa', grupos: ['bebida', 'alcohol'] },
+  'Congelados': { color: 'indigo', grupos: ['congelado'] },
+  'Limpieza y hogar': { corto: 'Hogar', color: 'lila', grupos: ['limpieza', 'hogar'] },
+  'Higiene': { color: 'rosa', grupos: ['higiene', 'botiquin', 'bebe'] },
+  'Mascotas': { color: 'marron', grupos: ['mascota'] },
+  [SIN_SECCION]: { corto: 'Sin sección', color: 'gris', grupos: ['ninguno'] },
 };
 
 window.Catalogo = (() => {
@@ -32,17 +29,14 @@ window.Catalogo = (() => {
   const clave = nombre => raices(nombre).join(' ') || String(nombre).trim().toLowerCase();
 
   const seccionDe = {};
-  for (const [s, { grupos }] of Object.entries(SECCIONES)) for (const g in grupos) seccionDe[g] = s;
+  for (const [s, { grupos }] of Object.entries(SECCIONES)) for (const g of grupos) seccionDe[g] = s;
 
-  // Productos del catálogo: { name, grupo, texto, orden }. En cada grupo, los más habituales van primero.
-  const productos = [], porClave = new Map();
-  for (const [grupo, lista] of Object.entries(PRODUCTOS)) for (const [orden, trozo] of lista.split(';').entries()) {
+  // Diccionario: clave → { name, grupo }. No se muestra: solo da imagen y sección a lo que se escribe.
+  const porClave = new Map();
+  for (const [grupo, lista] of Object.entries(PRODUCTOS)) for (const trozo of lista.split(';')) {
     const name = trozo.replace(/\s+/g, ' ').trim();
-    const p = { name, grupo, texto: normalizar(name), orden };
-    productos.push(p);
-    if (!porClave.has(clave(name))) porClave.set(clave(name), p);
+    if (!porClave.has(clave(name))) porClave.set(clave(name), { name, grupo });
   }
-
   for (const [grupo, lista] of Object.entries(OTROS_NOMBRES)) for (const n of lista.split(';')) if (!porClave.has(clave(n))) porClave.set(clave(n), { grupo });
 
   // Busca el principio más largo del nombre que esté en el índice: «Leche entera Asturiana» → «leche entera».
@@ -75,66 +69,52 @@ window.Catalogo = (() => {
     return null;
   });
 
-  // Nombres cuyas palabras empiezan por lo escrito, primero los que más se parecen. Los del usuario tienen preferencia.
-  const puntuar = (texto, q) => {
-    const pal = texto.split(' ');
-    if (!q.every(b => pal.some(p => p.startsWith(b)))) return null;
-    return (pal[0] === q[0] || (q[0].length > 3 && raiz(pal[0]) === raiz(q[0])) ? 0 : pal[0].startsWith(q[0]) ? 100 : 200) + texto.length / 2;
-  };
-  const buscar = (consulta, propios = []) => {
-    // «limones» encuentra «Limón» y al revés.
-    const q = normalizar(consulta).split(' ').filter((p, i, t) => p && (t.length === 1 || !ENLACES.has(p))).map(b => b.length > 4 ? b.replace(/(es|s)$/, '') : b);
-    if (!q.length) return [];
-    const hallados = new Map();
-    const mirar = (name, texto, ventaja) => { const n = puntuar(texto, q), c = clave(name); if (n !== null && !hallados.has(c)) hallados.set(c, [n - ventaja, name]); };
-    for (const name of propios) mirar(name, normalizar(name), 50);
-    for (const p of productos) mirar(p.name, p.texto, -p.orden / 2);
-    return [...hallados.values()].sort((a, b) => a[0] - b[0]).map(([, name]) => name);
+  // ¿Coincide un nombre con lo que se va escribiendo? Cada palabra escrita debe ser el principio de alguna del nombre.
+  // Se empieza por una palabra con sentido: «pa» encuentra «Pan», pero no «Pienso para gatos».
+  const coincide = (nombre, escrito) => {
+    const palabras = normalizar(nombre).split(' '), escritas = normalizar(escrito);
+    if (!escritas) return clave(nombre) === clave(escrito);
+    return escritas.split(' ').every((e, i) => palabras.some(p => (i || !ENLACES.has(p)) && (p.startsWith(e) || raiz(p) === raiz(e))));
   };
 
-  // Cantidades en palabras, traducidas a cifras: «medio kilo de» → «0,5 kilo de».
-  const NUMEROS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12 };
+  // Lo que se suele comprar al peso: en la ficha sale elegido «Kilos» en vez de «Litros».
+  const AL_PESO = new Set('verdura fruta carne embutido pescado queso grano congelado mascota'.split(' '));
+  const alPeso = nombre => AL_PESO.has(grupo(nombre));
+
+  // Medidas que se entienden al escribir: a qué campo van y por cuánto se multiplican.
+  const MEDIDAS = {
+    kg: ['kilos', 1], kilo: ['kilos', 1], g: ['kilos', 0.001], gr: ['kilos', 0.001], gramo: ['kilos', 0.001],
+    l: ['litros', 1], litro: ['litros', 1], cl: ['litros', 0.01], ml: ['litros', 0.001], docena: ['uds', 12], x: ['uds', 1],
+  };
+  const MEDIDA = '(kg|kilos?|g|grs?|gramos?|l|litros?|cl|ml|docenas?|x)\\.?';
+  const NUMEROS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6 };
   const PALABRAS = [
-    [/^cuarto y mitad /i, '375 g '],
-    [/^(un )?cuarto de kilo /i, '250 g '],
-    [/^tres cuartos de kilo /i, '750 g '],
+    [/^cuarto y mitad /i, '0,375 kg '],
+    [/^(un )?cuarto de kilo /i, '0,25 kg '],
+    [/^tres cuartos de kilo /i, '0,75 kg '],
     [/^(?:un )?(kilo|litro) y medio /i, '1,5 $1 '],
-    [/^medi[oa] /i, '0,5 '],
-    [new RegExp(`^(${Object.keys(NUMEROS).join('|')}) `, 'i'), (_, n) => NUMEROS[n.toLowerCase()] + ' '],
+    [/^medi[oa] (?=(kilo|litro|docena) )/i, '0,5 '],
+    [/^(una?|dos|tres|cuatro|cinco|seis) (?=(kilos?|litros?|docenas?) )/i, (_, n) => NUMEROS[n.toLowerCase()] + ' '],
   ];
-  const MEDIDAS = 'kilos?|kg|gramos|gr|g|litros?|l|ml|cl|docenas?', ENVASADO = 'paquetes?|botes?|latas?|botellas?|cajas?|bolsas?|packs?|bricks?|briks?|barras?|manojos?|tarrinas?|bandejas?';
-  const ABREVIATURA = [[/^kilos?$/i, 'kg'], [/^(gramos|gr)$/i, 'g'], [/^litros?$/i, 'l']];
-  const CANTIDAD = new RegExp(`^(\\d+(?:[.,/]\\d+)?)(?:\\s*(${MEDIDAS}|${ENVASADO}|x)\\.?)?\\s+(?:de\\s+)?(\\D.*)$`, 'i');
+  const CANTIDAD = new RegExp(`^(\\d+(?:[.,/]\\d+)?)\\s*(?:${MEDIDA})?\\s+(?:de\\s+)?(\\D.*)$`, 'i');
+  const SOLO_CANTIDAD = new RegExp(`^(\\d+(?:[.,/]\\d+)?\\s*)?(${MEDIDA})?( de)?$`, 'i');
 
-  // «2 kg patatas» → { name: 'Patatas', qty: '2 kg' }; «leche x6» → { name: 'Leche', qty: '6' }. Sin producto, null.
+  // «2 kg patatas» → { name: 'Patatas', kilos: 2 }; «leche x6» → { name: 'Leche', uds: 6 }. Sin producto, null.
   const interpretar = texto => {
-    let t = texto.replace(/\s+/g, ' ').trim(), qty = '', m;
-    if (!porClave.get(clave(t))?.name) for (const [de, a] of PALABRAS) if (de.test(t + ' ')) { t = (t + ' ').replace(de, a).trim(); break; }
+    let t = texto.replace(/\s+/g, ' ').trim(), m;
+    const cantidad = {};
+    for (const [de, a] of PALABRAS) if (de.test(t + ' ')) { t = (t + ' ').replace(de, a).trim(); break; }
+    const hayNumero = /\d/.test(t);
     if ((m = t.match(CANTIDAD))) {
-      let [, n, unidad = '', resto] = m;
-      if (unidad.toLowerCase() === 'x') unidad = '';
-      if (n.includes('/')) { const [a, b] = n.split('/'); if (+b) n = String(Math.round(a / b * 100) / 100).replace('.', ','); }
-      if (/^docenas?$/i.test(unidad)) { n = String(parseFloat(n.replace(',', '.')) * 12); unidad = ''; }
-      for (const [de, a] of ABREVIATURA) unidad = unidad.replace(de, a);
-      qty = unidad ? `${n} ${unidad}` : n === '1' ? '' : n;
-      t = resto;
-    } else if ((m = t.match(/^(.+?)\s+x\s?(\d+)$/i))) { t = m[1]; qty = m[2]; }
-    if (!t || new RegExp(`^(\\d+(?:[.,/]\\d+)?\\s*)?(${MEDIDAS})?( de)?$`, 'i').test(t)) return null;
-    // Si solo faltan tildes, se escribe como en el catálogo.
+      const [a, b] = m[1].replace(',', '.').split('/'), [campo, veces] = MEDIDAS[(m[2] || 'x').toLowerCase().replace(/s$/, '')];
+      cantidad[campo] = Math.round(a / (+b || 1) * veces * 1000) / 1000;
+      t = m[3];
+    } else if ((m = t.match(/^(.+?)\s+x\s?(\d+)$/i))) { t = m[1]; cantidad.uds = +m[2]; }
+    if (!t || (hayNumero && SOLO_CANTIDAD.test(t))) return null;
+    // Si solo faltan tildes, se escribe como en el diccionario.
     const p = porClave.get(clave(t));
-    return { name: p?.name && p.texto === normalizar(t) ? p.name : t[0].toUpperCase() + t.slice(1), qty };
+    return { name: p?.name && normalizar(p.name) === normalizar(t) ? p.name : t[0].toUpperCase() + t.slice(1), ...cantidad };
   };
 
-  // Suma o resta un paso a la cantidad. Devuelve null si no se puede (texto libre o ya en el mínimo).
-  const cambiarCantidad = (qty, sentido) => {
-    const m = String(qty || '1').match(/^(\d+(?:[.,]\d+)?)\s*(\D*)$/);
-    if (!m) return null;
-    const unidad = m[2].trim(), u = normalizar(unidad);
-    const paso = /^(kg|kilos?|l|litros?)$/.test(u) ? 0.5 : /^(g|gr|gramos|ml)$/.test(u) ? 100 : u === 'cl' ? 10 : 1;
-    const n = Math.round((parseFloat(m[1].replace(',', '.')) + sentido * paso) * 100) / 100;
-    if (n <= 0) return null;
-    return unidad ? `${String(n).replace('.', ',')} ${unidad}` : n === 1 ? '' : String(n).replace('.', ',');
-  };
-
-  return { normalizar, clave, grupo, seccion, ilustracion, productos, buscar, interpretar, cambiarCantidad };
+  return { normalizar, clave, grupo, seccion, ilustracion, coincide, alPeso, interpretar };
 })();

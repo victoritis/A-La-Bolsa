@@ -1,14 +1,12 @@
 {
 const $ = id => document.getElementById(id);
-const { normalizar, clave, seccion, buscar, interpretar, cambiarCantidad } = Catalogo;
+const { normalizar, clave, seccion, coincide, alPeso, interpretar } = Catalogo;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const SECS = Object.keys(SECCIONES);
-const BASICOS = ['Leche', 'Pan', 'Huevos', 'Tomates', 'Plátanos', 'Yogures', 'Pollo', 'Arroz', 'Aceite de oliva', 'Papel higiénico', 'Manzanas', 'Patatas', 'Cebollas', 'Queso', 'Macarrones', 'Café', 'Agua', 'Detergente'];
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5'), ABAJO = icono('M6 9l6 6 6-6');
+const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5'), LUPA = icono('M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M16 16l4 4');
 
-const RECIENTES = 'Recientes';
-let filtro = 'Todos', pestana = RECIENTES, grupo = null, recientes = [], seccionAuto, editando = null, deshacer = null, reloj;
+let filtro = 'Todos', deshacer = null, reloj;
 
 const almacen = crearAlmacen({
   alCambiar: () => { pintar(); reabrir(); },
@@ -16,10 +14,25 @@ const almacen = crearAlmacen({
   alEstado: t => { $('msg').textContent = t; $('msg').hidden = !t; },
 });
 const guardar = almacen.guardar;
-// «Otros» es de versiones anteriores: se vuelve a mirar en el catálogo.
+const porClave = () => new Map([...almacen.items].map(([id, x]) => [clave(x.name), [id, x]]));
+// «Otros» es de versiones anteriores: se vuelve a mirar en el diccionario.
 const secDe = x => x.sec === 'Otros' ? seccion(x.name) : SECCIONES[x.sec] ? x.sec : SIN_SECCION;
 const con = st => [...almacen.items].filter(([, x]) => x.st === st)
   .sort(([, a], [, b]) => SECS.indexOf(secDe(a)) - SECS.indexOf(secDe(b)) || String(a.name).localeCompare(String(b.name), 'es'));
+
+/* ---------- Cantidades: uds, litros y kilos, solo las que se indiquen ---------- */
+const numero = n => String(n).replace('.', ',');
+// Las versiones anteriores guardaban la cantidad en un texto: «2 kg».
+const medidas = x => x.qty ? interpretar(`${x.qty} de cosa`) || {} : x;
+const cuanto = x => {
+  const { uds, litros, kilos } = medidas(x);
+  return [uds && `${numero(uds)} ${uds === 1 ? 'ud.' : 'uds.'}`, litros && `${numero(litros)} L`, kilos && `${numero(kilos)} kg`].filter(Boolean).join(' · ') || x.qty || '';
+};
+// Solo lo que se haya rellenado.
+const limpio = ({ name, sec, uds, litros, kilos }) => Object.fromEntries(Object.entries({ name, sec, uds, litros, kilos }).filter(([, v]) => v));
+
+// Fuera de la cesta, pero se recuerda para sugerirlo.
+const fuera = (x, veces = 0) => ({ name: x.name, sec: secDe(x), st: 'out', n: (x.n || 0) + veces, t: x.t || 0 });
 
 /* ---------- Dibujo ---------- */
 const dibujo = Dibujos.de;
@@ -27,9 +40,9 @@ const dibujo = Dibujos.de;
 const escritos = new Map();
 const escribir = (id, html) => { if (escritos.get(id) !== html) { escritos.set(id, html); $(id).innerHTML = html; } };
 const chips = (accion, valores, actual) => valores.map(v => `<button data-${accion}="${v}" aria-pressed="${v === actual}">${SECCIONES[v]?.corto || v}</button>`).join('');
-// Tocar la tarjeta abre la edición; el círculo marca.
+// Tocar la tarjeta abre la ficha; el círculo marca.
 const tarjeta = ([id, x]) => `<li${x.st === 'cart' ? ' class="hecho"' : ''}>${dibujo(x.name, secDe(x))}
-  <button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span>${x.qty ? `<small>${esc(x.qty)}</small>` : ''}</button>
+  <button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span>${cuanto(x) ? `<small>${esc(cuanto(x))}</small>` : ''}</button>
   <button class="tick" role="checkbox" aria-checked="${x.st === 'cart'}" data-marcar="${esc(id)}" aria-label="${esc(x.name)}"><i>${OK}</i></button></li>`;
 
 function pintar() {
@@ -55,63 +68,13 @@ function pintar() {
   escribir('done', carro.map(tarjeta).join(''));
   $('cart').hidden = !carro.length;
   $('empty').hidden = total > 0;
-  sugerir();
-  pintarHoja();
+  pintarAnadir();
   if (foco) document.querySelector(`[data-${foco[0]}="${CSS.escape(foco[1])}"]`)?.focus({ preventScroll: true });
-}
-
-function sugerir() {
-  // «Pan» no se sugiere si ya está «Pan de hogaza».
-  const enLista = [...con('need'), ...con('cart')].map(([, x]) => `${clave(x.name)} `);
-  const comprados = con('out').map(([, x]) => x).filter(x => x.n).sort((a, b) => b.n - a.n).map(x => x.name);
-  const nombres = [...new Map([...comprados, ...BASICOS].map(n => [clave(n), n])).values()]
-    .filter(n => !enLista.some(l => l.startsWith(`${clave(n)} `))).slice(0, 4);
-  const mios = porClave(), sec = n => { const x = mios.get(clave(n)); return x ? secDe(x[1]) : seccion(n); };
-  $('habituales').hidden = !nombres.length;
-  escribir('sugeridos', nombres.map(n => `<button data-rapido="${esc(n)}">${dibujo(n, sec(n))}<span>${esc(n)}</span>${MAS}</button>`).join(''));
-}
-
-/* ---------- Panel «Añadir» ---------- */
-const porClave = () => new Map([...almacen.items].map(([id, x]) => [clave(x.name), [id, x]]));
-const ultimos = () => [...almacen.items].sort(([, a], [, b]) => (b.t || 0) - (a.t || 0) || (b.n || 0) - (a.n || 0)).slice(0, 30).map(([id]) => id);
-
-// Sin texto: lo último que se añadió o el catálogo por secciones. Con texto: lo escrito tal cual y lo que se le parece.
-function pintarHoja() {
-  if (!$('hoja').open) return;
-  const mios = porClave(), p = interpretar($('nuevo').value);
-  const renglon = (name, clase = '', titulo = name) => {
-    const [, x] = mios.get(clave(name)) || [], si = x?.st === 'need';
-    const detalle = p?.qty || (si ? x.qty : x?.st === 'cart' && 'en el carro');
-    return `<button class="renglon ${clase}" aria-pressed="${si}" data-poner="${esc(name)}">${dibujo(name, x ? secDe(x) : seccion(name))}<span>${esc(titulo)}${detalle ? ` <small>${esc(detalle)}</small>` : ''}</span><i>${si ? OK : MAS}</i></button>`;
-  };
-  const lista = (nombres, clase) => nombres.map(n => renglon(n, clase)).join('');
-  let html;
-  if (p) {
-    const hallados = buscar(p.name, [...mios.values()].map(([, x]) => x.name));
-    const exacto = hallados.some(n => clave(n) === clave(p.name));
-    html = (exacto ? '' : renglon(p.name, '', `Añadir «${p.name}»`)) + lista(hallados.slice(0, 40));
-  } else if (pestana === RECIENTES) {
-    const nombres = recientes.map(id => almacen.items.get(id)?.name).filter(Boolean);
-    const yaSalen = new Set(nombres.map(clave)), basicos = BASICOS.filter(n => !yaSalen.has(clave(n))).slice(0, 10);
-    html = (nombres.length ? `<h3>Últimos añadidos</h3>${lista(nombres)}` : '')
-      + (nombres.length < 8 && basicos.length ? `<h3>Lo más habitual</h3>${lista(basicos)}` : '');
-  } else {
-    const grupos = Object.entries(SECCIONES[pestana].grupos);
-    html = grupos.map(([g, titulo]) => {
-      const abierto = grupos.length === 1 || g === grupo;
-      return (grupos.length === 1 ? '' : `<button class="renglon" data-grupo="${g}" aria-expanded="${abierto}">${Dibujos.generica(g)}<span>${titulo}</span><i>${ABAJO}</i></button>`)
-        + (abierto ? lista(Catalogo.productos.filter(x => x.grupo === g).map(x => x.name), grupos.length > 1 ? 'dentro' : '') : '');
-    }).join('');
-  }
-  $('pestanas').hidden = !!p;
-  escribir('pestanas', chips('pestana', [RECIENTES, ...SECS.slice(0, -1)], pestana));
-  escribir('opciones', html);
 }
 
 function avisar(texto, alDeshacer) {
   clearTimeout(reloj);
-  $('aviso').textContent = texto;
-  if ($('hoja').open) return;
+  ($('anadir').open ? $('anadir') : document.body).append($('toast'));
   $('tt').textContent = texto;
   deshacer = alDeshacer || null;
   $('undo').hidden = !alDeshacer;
@@ -119,68 +82,187 @@ function avisar(texto, alDeshacer) {
   reloj = setTimeout(() => { $('toast').hidden = true; }, 6000);
 }
 
-/* ---------- Acciones ---------- */
-function anadir({ name, qty }) {
-  const igual = porClave().get(clave(name)), t = Date.now();
-  if (!igual || filtro !== secDe(igual[1])) filtro = 'Todos'; // que se vea lo que se acaba de añadir
-  if (igual) {
-    const [id, x] = igual;
-    if (x.st === 'need' && (!qty || qty === x.qty)) return avisar(`${x.name} ya está`);
-    guardar(id, { ...x, qty: qty || (x.st === 'need' ? x.qty : ''), st: 'need', t });
-  } else {
-    let id = normalizar(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'p';
-    if (almacen.items.has(id)) id += '-' + Math.random().toString(36).slice(2, 8);
-    guardar(id, { name, qty, sec: seccion(name), st: 'need', n: 0, t });
-  }
-  avisar(`Añadido: ${name}`);
-}
-// Lo escrito ya se ha usado: se vacía el campo y lo nuevo pasa a ser lo más reciente.
-function vaciarCampo() {
-  $('nuevo').value = '';
-  recientes = ultimos();
-  $('opciones').scrollTop = 0;
-  pintarHoja();
-  $('nuevo').focus();
-  recordar();
-}
-// Botones − y + del panel de edición. Se desactivan si el texto no es una cantidad.
-const pasos = () => { for (const b of [$('menos'), $('mas')]) b.disabled = cambiarCantidad($('eq').value, +b.dataset.paso) === null; };
-function abrirHoja() {
-  $('aviso').textContent = '';
-  $('toast').hidden = true;
-  recientes = ultimos();
-  $('hoja').showModal();
-  pintarHoja();
-  $('nuevo').focus();
-  recordar();
-}
-function abrirEdicion(id, valores) {
-  const x = almacen.items.get(id);
-  if (!x) return;
-  editando = id;
-  [$('en').value, $('eq').value, $('es').value] = valores || [x.name, x.qty || '', secDe(x)];
-  $('en').setCustomValidity('');
-  seccionAuto = $('es').value === seccion($('en').value);
-  pasos();
-  $('dlg').showModal();
+// Pide confirmación. Devuelve 'si', 'no' o '' si se cierra sin elegir.
+const preguntar = (titulo, texto, si, no = 'Cancelar') => new Promise(alCerrar => {
+  const d = $('pregunta');
+  [$('pt').textContent, $('px').textContent, $('psi').textContent, $('pno').textContent] = [titulo, texto, si, no];
+  d.returnValue = '';
+  d.onclose = () => { if (!d.open) alCerrar(d.returnValue); }; // el aviso de cierre llega algo después: puede haberse abierto otra vez
+  d.showModal();
+});
+
+/* ---------- Apartado «Añadir»: se preparan varios productos y pasan juntos a la cesta ---------- */
+const porConfirmar = new Map(); // clave → { name, sec, uds, litros, kilos }
+let historia = []; // ids de lo añadido otras veces, lo más reciente primero
+const productos = n => n === 1 ? '1 producto' : `${n} productos`;
+const nombres = l => new Intl.ListFormat('es').format(l.map(x => x.name));
+
+// Lo que falta por confirmar se recuerda en el móvil, por si se cierra la página a medias.
+try { for (const p of JSON.parse(localStorage.getItem('porConfirmar')) || []) if (p?.name) porConfirmar.set(clave(p.name), p); } catch {}
+function recordarBorrador() {
+  try { localStorage.setItem('porConfirmar', JSON.stringify([...porConfirmar.values()])); } catch {}
   recordar();
 }
 
+// Solo se sugiere lo que ya se ha añadido alguna vez: lo último o, al escribir, lo que coincida.
+function pintarAnadir() {
+  if (!$('anadir').open) return;
+  const texto = $('nuevo').value, p = interpretar(texto), mios = porClave();
+  const enCesta = x => x.st === 'need' || x.st === 'cart';
+  const opcion = x => {
+    const listo = porConfirmar.get(clave(x.name)), y = listo || x, ya = !listo && enCesta(x);
+    const nota = cuanto(y) || (listo ? 'Por añadir' : ya ? 'En la cesta' : '');
+    return `<button class="tarjeta${listo ? ' si' : ya ? ' ya' : ''}" data-elegir="${esc(x.name)}">${dibujo(y.name, secDe(y))}<span class="texto"><b>${esc(y.name)}</b>${nota ? `<small>${esc(nota)}</small>` : ''}</span><i class="marca">${listo || ya ? OK : MAS}</i></button>`;
+  };
+  const grupo = (titulo, l) => l.length ? `<h3>${titulo}</h3><div class="tarjetas">${l.slice(0, 60).map(opcion).join('')}</div>` : '';
+  const nota = (titulo, t) => `<p class="vacio"><b>${titulo}</b>${t}</p>`;
+  const estrenos = [...porConfirmar.values()].filter(x => !mios.has(clave(x.name))).reverse();
+  const conocidos = [...estrenos, ...historia.map(id => almacen.items.get(id)).filter(Boolean)];
+  if (p) {
+    const c = clave(p.name), mio = porConfirmar.get(c) || mios.get(c)?.[1];
+    escribir('lupa', mio || Catalogo.grupo(p.name) ? dibujo(p.name, mio ? secDe(mio) : seccion(p.name)) : LUPA);
+    const otro = x => !normalizar(x.name).startsWith(normalizar(p.name));
+    escribir('opciones', grupo('Añadidos antes', conocidos.filter(x => coincide(x.name, p.name)).sort((x, y) => otro(x) - otro(y)))
+      || nota(`«${esc(p.name)}» es nuevo`, 'Pulsa Añadir y la próxima vez saldrá aquí.'));
+  } else {
+    const aparte = x => enCesta(x) && !porConfirmar.has(clave(x.name));
+    escribir('lupa', LUPA);
+    escribir('opciones', grupo('Últimos añadidos', conocidos.filter(x => !aparte(x))) + grupo('Ya en la cesta', conocidos.filter(aparte))
+      || nota('Escribe el primer producto', 'Los que vayas añadiendo saldrán aquí la próxima vez.'));
+  }
+  $('poner').disabled = !p;
+  $('borrar').hidden = !texto;
+  $('contador').hidden = !porConfirmar.size;
+  $('confirmar').dataset.n = porConfirmar.size;
+  $('cuantos').textContent = `${productos(porConfirmar.size)} por añadir`;
+  $('cuales').textContent = nombres([...porConfirmar.values()].reverse());
+}
+function abrirAnadir() {
+  $('toast').hidden = true;
+  historia = [...almacen.items].sort(([, a], [, b]) => (b.t || 0) - (a.t || 0) || (b.n || 0) - (a.n || 0)).map(([id]) => id);
+  $('anadir').showModal();
+  pintarAnadir();
+  $('nuevo').focus();
+  recordar();
+}
+// Vacía el buscador y lo deja listo para el siguiente.
+function siguiente() {
+  $('nuevo').value = '';
+  $('opciones').scrollTop = 0;
+  pintarAnadir();
+  $('nuevo').focus();
+  recordar();
+}
+function confirmar() {
+  const mios = porClave(), n = porConfirmar.size;
+  let t = Date.now();
+  for (const [c, p] of porConfirmar) {
+    const [conocido, x] = mios.get(c) || [];
+    let id = conocido || normalizar(p.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'p';
+    if (!conocido && almacen.items.has(id)) id += '-' + Math.random().toString(36).slice(2, 8);
+    guardar(id, { ...limpio(p), st: 'need', n: x?.n || 0, t: t++ });
+  }
+  porConfirmar.clear();
+  filtro = 'Todos';
+  cerrarAnadir();
+  avisar(n === 1 ? '1 producto añadido' : `${n} productos añadidos`);
+}
+function cerrarAnadir() {
+  $('nuevo').value = '';
+  $('anadir').close();
+  recordarBorrador();
+  pintar();
+}
+async function volver() {
+  const n = porConfirmar.size;
+  const r = n ? await preguntar(`¿Añadir ${n === 1 ? 'el producto' : `los ${n} productos`} a la cesta?`, `Sin confirmar: ${nombres([...porConfirmar.values()])}.`, 'Añadir', 'Descartar') : 'no';
+  if (r === 'si') confirmar();
+  if (r === 'no') { porConfirmar.clear(); cerrarAnadir(); }
+}
+
+/* ---------- Ficha: cantidad, nombre y sección de un producto ---------- */
+let ficha = null; // { modo: 'anadir' | 'editar', id, de: clave de partida, auto: la sección sigue al nombre }
+const CAMPOS = ['fn', 'fs', 'fu', 'fm'];
+const leer = id => { const n = parseFloat($(id).value.replace(',', '.')); return n > 0 ? Math.round(n * 1000) / 1000 : undefined; };
+const poner = (id, n) => { $(id).value = n > 0 ? numero(Math.round(n * 1000) / 1000) : ''; };
+// Botón de la izquierda: qué más se puede hacer con el producto.
+const extra = () => {
+  const { modo, id, de } = ficha, [suyo, x] = id ? [id, almacen.items.get(id)] : porClave().get(de) || [];
+  if (modo === 'editar') return ['Quitar de la cesta', () => { guardar(id, fuera(x)); avisar(`Fuera de la cesta: ${x.name}`, () => guardar(id, x)); }];
+  if (porConfirmar.has(de)) return ['Quitar', () => { porConfirmar.delete(de); recordarBorrador(); }];
+  if (x?.st === 'out') return ['No sugerir más', () => { guardar(suyo, null); avisar(`Ya no se sugerirá: ${x.name}`, () => guardar(suyo, x)); }];
+  return ['Cancelar', () => {}];
+};
+function abrirFicha(modo, x, id) {
+  // El teclado solo sale si ya estaba abierto: quien toca una sugerencia puede usar los botones.
+  const escribiendo = document.activeElement === $('nuevo');
+  ficha = { modo, id, de: clave(x.name) };
+  const { uds, litros, kilos } = medidas(x);
+  $('fn').value = x.name;
+  $('fn').setCustomValidity('');
+  $('fs').value = x.sec ? secDe(x) : seccion(x.name);
+  ficha.auto = $('fs').value === seccion(x.name);
+  poner('fu', uds);
+  poner('fm', litros || kilos);
+  $(kilos || (!litros && alPeso(x.name)) ? 'kilos' : 'litros').checked = true;
+  $('fq').textContent = extra()[0];
+  $('fok').textContent = modo === 'anadir' ? 'OK' : 'Guardar';
+  pintarFicha();
+  $('ficha').showModal();
+  $(escribiendo ? 'fu' : 'ficha').focus();
+  recordar();
+}
+function pintarFicha() {
+  const sec = $('fs').value;
+  escribir('fd', dibujo($('fn').value || '?', sec));
+  $('fe').className = `etiqueta s-${SECCIONES[sec].color}`;
+  $('fe').firstElementChild.textContent = sec === SIN_SECCION ? 'Sin sección' : sec;
+  for (const b of document.querySelectorAll('#ficha [data-paso^="-"]')) b.disabled = !leer(b.dataset.campo);
+  $('fm').ariaLabel = $('kilos').checked ? 'Kilos' : 'Litros';
+}
+// Desde «Añadir»: lo escrito o una sugerencia. Si ya está en la cesta, sale con lo que tenga.
+function elegir({ name, ...cantidad }) {
+  const c = clave(name), mio = porClave().get(c)?.[1];
+  const x = porConfirmar.get(c) || (mio && (mio.st === 'out' ? { name: mio.name, sec: secDe(mio) } : { ...medidas(mio), name: mio.name, sec: secDe(mio) })) || { name };
+  abrirFicha('anadir', { ...x, ...cantidad });
+}
+$('ff').onsubmit = e => {
+  e.preventDefault();
+  const name = $('fn').value.trim(), { modo, id, de } = ficha;
+  if (!name) return;
+  const p = limpio({ name, sec: $('fs').value, uds: leer('fu'), [$('kilos').checked ? 'kilos' : 'litros']: leer('fm') });
+  if (modo === 'anadir') {
+    porConfirmar.delete(de);
+    porConfirmar.set(clave(name), p);
+    recordarBorrador();
+    $('ficha').close();
+    return siguiente();
+  }
+  const x = almacen.items.get(id), igual = [...almacen.items].find(([otro, y]) => otro !== id && clave(y.name) === clave(name));
+  if (igual && igual[1].st !== 'out') {
+    $('fn').setCustomValidity(`${igual[1].name} ya está en la cesta`);
+    return $('fn').reportValidity();
+  }
+  if (igual) guardar(igual[0], null);
+  if (x) guardar(id, { ...p, st: x.st, n: Math.max(x.n || 0, igual?.[1].n || 0), t: x.t || 0 });
+  $('ficha').close();
+};
+$('fs').innerHTML = [SIN_SECCION, ...SECS.slice(0, -1)].map(s => `<option>${s}</option>`).join('');
+$('fs').onchange = () => { ficha.auto = false; };
+// Mientras no se elija una sección a mano, sigue al nombre.
+$('fn').oninput = () => { $('fn').setCustomValidity(''); if (ficha.auto) $('fs').value = seccion($('fn').value); };
+for (const id of ['fu', 'fm']) $(id).oninput = () => { $(id).value = $(id).value.replace(/[^\d.,]/g, ''); };
+$('ff').oninput = () => { pintarFicha(); recordar(); };
+$('fq').onclick = () => { extra()[1](); $('ficha').close(); };
+$('ficha').onclose = () => { if ($('ficha').open) return; ficha = null; pintarAnadir(); recordar(); };
+
+/* ---------- Acciones ---------- */
 const ACCIONES = {
   marcar: id => { const x = almacen.items.get(id); if (x) guardar(id, { ...x, st: x.st === 'cart' ? 'need' : 'cart' }); },
-  editar: id => abrirEdicion(id),
-  paso: n => { $('eq').value = cambiarCantidad($('eq').value, +n) || '1'; pasos(); recordar(); },
+  editar: id => abrirFicha('editar', almacen.items.get(id), id),
+  elegir: name => { const { name: _, ...cantidad } = interpretar($('nuevo').value) || {}; elegir({ name, ...cantidad }); },
+  paso: (n, { campo }) => { poner(campo, (leer(campo) || 0) + +n); pintarFicha(); recordar(); },
   filtro: s => { filtro = s; pintar(); recordar(); },
-  rapido: name => anadir({ name, qty: '' }),
-  // En el panel, tocar lo que ya está en la lista lo quita.
-  poner: name => {
-    const p = interpretar($('nuevo').value), [id, x] = porClave().get(clave(name)) || [];
-    if (x?.st === 'need' && !p?.qty) { guardar(id, { ...x, st: 'out' }); avisar(`Quitado: ${x.name}`); }
-    else anadir({ name, qty: p?.qty || '' });
-    if (p) vaciarCampo();
-  },
-  pestana: s => { pestana = s; grupo = null; recientes = ultimos(); $('opciones').scrollTop = 0; pintar(); recordar(); },
-  grupo: g => { grupo = grupo === g ? null : g; pintar(); document.querySelector(`[data-grupo="${g}"]`).scrollIntoView({ block: 'start' }); recordar(); },
 };
 document.addEventListener('click', e => {
   if (e.target.closest('[data-cerrar]') || e.target.matches('dialog')) {
@@ -189,63 +271,61 @@ document.addEventListener('click', e => {
     return;
   }
   const b = e.target.closest('button');
-  if (b) for (const [k, v] of Object.entries(b.dataset)) ACCIONES[k]?.(v);
+  if (b) for (const [k, v] of Object.entries(b.dataset)) ACCIONES[k]?.(v, b.dataset);
 });
 $('estado').onclick = e => { e.preventDefault(); ($('cart').hidden ? $('principal') : $('cart')).scrollIntoView({ block: 'start' }); };
-$('abrir').onclick = abrirHoja;
-$('add').onsubmit = e => {
-  e.preventDefault();
-  const p = interpretar($('nuevo').value);
-  if (!p) return $('nuevo').value.trim() && avisar('Falta el producto');
-  anadir(p);
-  vaciarCampo();
-};
-$('nuevo').oninput = () => { $('aviso').textContent = ''; $('opciones').scrollTop = 0; pintarHoja(); recordar(); };
+$('abrir').onclick = abrirAnadir;
+$('volver').onclick = volver;
+$('anadir').oncancel = e => { e.preventDefault(); volver(); };
+// Tocar un botón no cierra el teclado: así nada se mueve bajo el dedo.
+$('anadir').onmousedown = $('ficha').onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
+$('buscador').onsubmit = e => { e.preventDefault(); const p = interpretar($('nuevo').value); if (p) elegir(p); };
+$('nuevo').oninput = () => { $('opciones').scrollTop = 0; pintarAnadir(); recordar(); };
+$('borrar').onclick = siguiente;
+// En el móvil, si el teclado tapa la parte de abajo en vez de encoger la página, «Confirmar» pasa arriba.
+let ancho = innerWidth, alto = innerHeight;
+function teclado() {
+  if (innerWidth !== ancho) [ancho, alto] = [innerWidth, innerHeight];
+  alto = Math.max(alto, innerHeight);
+  if (!$('ficha').open) $('anadir').classList.toggle('escribiendo', document.activeElement === $('nuevo') && innerHeight > alto - 120);
+}
+$('nuevo').onfocus = $('nuevo').onblur = () => setTimeout(teclado);
+addEventListener('resize', teclado);
+$('confirmar').onclick = confirmar;
+$('psi').onclick = () => $('pregunta').close('si');
+$('pno').onclick = () => $('pregunta').close('no');
 $('clear').onclick = () => {
   const c = con('cart');
-  c.forEach(([id, x]) => guardar(id, { ...x, st: 'out', n: (x.n || 0) + 1 }));
+  c.forEach(([id, x]) => guardar(id, fuera(x, 1)));
   avisar('Compra terminada', () => c.forEach(([id, x]) => guardar(id, x)));
 };
 $('undo').onclick = () => { $('toast').hidden = true; deshacer?.(); };
-$('es').innerHTML = [SIN_SECCION, ...SECS.slice(0, -1)].map(s => `<option>${s}</option>`).join('');
-$('es').onchange = () => { seccionAuto = false; };
-// Mientras no se elija una sección a mano, sigue al nombre.
-$('en').oninput = () => { $('en').setCustomValidity(''); if (seccionAuto) $('es').value = seccion($('en').value); };
-$('ef').oninput = () => { pasos(); recordar(); };
-$('ef').onsubmit = e => {
-  e.preventDefault();
-  const x = almacen.items.get(editando), name = $('en').value.trim();
-  if (!name) return;
-  const igual = [...almacen.items].find(([id, y]) => id !== editando && clave(y.name) === clave(name));
-  if (igual && igual[1].st !== 'out') {
-    $('en').setCustomValidity(`${igual[1].name} ya está en la lista`);
-    return $('en').reportValidity();
-  }
-  if (igual) guardar(igual[0], null);
-  if (x) guardar(editando, { ...x, name, qty: $('eq').value.trim(), sec: $('es').value, n: Math.max(x.n || 0, igual?.[1].n || 0) });
-  $('dlg').close();
-};
-$('del').onclick = () => {
-  const id = editando, x = almacen.items.get(id);
-  $('dlg').close();
-  if (x) { guardar(id, null); avisar(`Eliminado: ${x.name}`, () => guardar(id, x)); }
-};
-$('dlg').onclose = () => { editando = null; recordar(); };
-$('hoja').onclose = () => recordar();
 
-/* ---------- Conserva lo que se está escribiendo si la página se actualiza ---------- */
+/* ---------- Conserva lo que se está haciendo si la página se actualiza ---------- */
 let porAbrir = null;
 const hot = window.claude?.hot;
-function recordar() { hot?.snapshot?.(() => ({ t: $('nuevo').value, hoja: $('hoja').open, filtro, pestana, grupo, id: editando, v: [$('en').value, $('eq').value, $('es').value] })); }
+function recordar() {
+  hot?.snapshot?.(() => ({
+    texto: $('nuevo').value, anadir: $('anadir').open, filtro, borrador: [...porConfirmar.values()],
+    ficha: ficha && { modo: ficha.modo, id: ficha.id, de: ficha.de, v: CAMPOS.map(c => $(c).value), kilos: $('kilos').checked },
+  }));
+}
 function reabrir() {
   if (!porAbrir || !almacen.listo) return;
   const p = porAbrir;
   porAbrir = null;
-  $('nuevo').value = p.t || '';
+  for (const x of p.borrador || []) porConfirmar.set(clave(x.name), x);
+  $('nuevo').value = p.texto || '';
   if (p.filtro) filtro = p.filtro;
-  if (SECCIONES[p.pestana]) { pestana = p.pestana; grupo = p.grupo; }
   pintar();
-  if (p.hoja) abrirHoja(); else if (p.id) abrirEdicion(p.id, p.v);
+  if (p.anadir) abrirAnadir();
+  if (!p.ficha || (p.ficha.id && !almacen.items.has(p.ficha.id))) return;
+  abrirFicha(p.ficha.modo, { name: p.ficha.v[0] }, p.ficha.id);
+  ficha.de = p.ficha.de;
+  CAMPOS.forEach((c, i) => { $(c).value = p.ficha.v[i]; });
+  $(p.ficha.kilos ? 'kilos' : 'litros').checked = true;
+  $('fq').textContent = extra()[0];
+  pintarFicha();
 }
 const recuperar = d => { if (d && Object.keys(d).length) { porAbrir = d; reabrir(); } };
 hot?.ready ? hot.ready(recuperar) : recuperar(hot?.data);

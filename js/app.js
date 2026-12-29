@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`
 const SECS = Object.keys(SECCIONES);
 const BASICOS = ['Leche', 'Pan', 'Huevos', 'Tomates', 'Plátanos', 'Yogures', 'Pollo', 'Arroz', 'Aceite de oliva', 'Papel higiénico'];
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const MAS = icono('M12 5v14M5 12h14'), MENOS = icono('M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5');
+const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5');
 
 let filtro = 'Todos', editando = null, deshacer = null, reloj;
 
@@ -23,18 +23,10 @@ const con = st => [...almacen.items].filter(([, x]) => x.st === st)
 /* ---------- Dibujo ---------- */
 const dibujo = Dibujos.de;
 const etiqueta = sec => sec === SIN_SECCION ? '' : `<span class="etiqueta ${SECCIONES[sec].clave}">${SECCIONES[sec].corto}</span>`;
-// El dibujo y el nombre abren la edición; el círculo marca.
-const detalle = (id, x) => `<button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span></button>`;
-const marca = (id, x, si) => `<button class="tick" role="checkbox" aria-checked="${si}" data-marcar="${esc(id)}" aria-label="${esc(x.name)}"><i>${OK}</i></button>`;
-
-const pasos = (id, x) => {
-  const menos = cambiarCantidad(x.qty, -1), mas = cambiarCantidad(x.qty, 1);
-  if (mas === null) return `<div class="pasos libre"><b>${esc(x.qty)}</b></div>`;
-  return `<div class="pasos"><button data-menos="${esc(id)}" aria-label="Quitar cantidad de ${esc(x.name)}"${menos === null ? ' disabled' : ''}>${MENOS}</button><b>${esc(x.qty || '1')}</b><button data-mas="${esc(id)}" aria-label="Añadir cantidad de ${esc(x.name)}">${MAS}</button></div>`;
-};
-const tarjeta = ([id, x]) => `<li>${dibujo(x.name, secDe(x))}${detalle(id, x)}${marca(id, x, false)}
-  <div class="fila">${pasos(id, x)}${etiqueta(secDe(x))}</div></li>`;
-const enCarro = ([id, x]) => `<li>${dibujo(x.name, secDe(x))}${detalle(id, x)}<small>${esc(x.qty)}</small>${marca(id, x, true)}</li>`;
+// Tocar la tarjeta abre la edición; el círculo marca.
+const tarjeta = ([id, x]) => `<li${x.st === 'cart' ? ' class="hecho"' : ''}>${dibujo(x.name, secDe(x))}
+  <button class="detalle" data-editar="${esc(id)}" aria-label="Editar ${esc(x.name)}"><span>${esc(x.name)}</span>${x.qty ? `<small>${esc(x.qty)}</small>` : ''}</button>
+  <button class="tick" role="checkbox" aria-checked="${x.st === 'cart'}" data-marcar="${esc(id)}" aria-label="${esc(x.name)}"><i>${OK}</i></button></li>`;
 
 function pintar() {
   if (!almacen.listo) return;
@@ -56,7 +48,7 @@ function pintar() {
   $('filtros').hidden = presentes.length < 2;
   $('filtros').innerHTML = ['Todos', ...presentes].map(s => `<button data-filtro="${s}" aria-pressed="${s === filtro}">${SECCIONES[s]?.corto || s}</button>`).join('');
   $('list').innerHTML = faltan.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro).map(tarjeta).join('');
-  $('done').innerHTML = carro.map(enCarro).join('');
+  $('done').innerHTML = carro.map(tarjeta).join('');
   $('cart').hidden = !carro.length;
   $('empty').hidden = total > 0;
   sugerir();
@@ -110,16 +102,15 @@ function anadir(texto) {
   avisar(`Añadido: ${p.name}`);
 }
 const vaciarCampo = () => { $('nuevo').value = ''; sugerir(); recordar(); };
-const cantidad = (id, sentido) => {
-  const x = almacen.items.get(id), qty = x && cambiarCantidad(x.qty, sentido);
-  if (x && qty !== null) guardar(id, { ...x, qty });
-};
+// Botones − y + del panel de edición. Se desactivan si el texto no es una cantidad.
+const pasos = () => { for (const b of [$('menos'), $('mas')]) b.disabled = cambiarCantidad($('eq').value, +b.dataset.paso) === null; };
 function abrirHoja() { $('aviso').textContent = ''; $('toast').hidden = true; $('hoja').showModal(); $('nuevo').focus(); recordar(); }
 function abrirEdicion(id, valores) {
   const x = almacen.items.get(id);
   if (!x) return;
   editando = id;
   [$('en').value, $('eq').value, $('es').value] = valores || [x.name, x.qty || '', secDe(x)];
+  pasos();
   $('dlg').showModal();
   recordar();
 }
@@ -127,8 +118,7 @@ function abrirEdicion(id, valores) {
 const ACCIONES = {
   marcar: id => { const x = almacen.items.get(id); if (x) guardar(id, { ...x, st: x.st === 'cart' ? 'need' : 'cart' }); },
   editar: id => abrirEdicion(id),
-  mas: id => cantidad(id, 1),
-  menos: id => cantidad(id, -1),
+  paso: n => { $('eq').value = cambiarCantidad($('eq').value, +n) || '1'; pasos(); recordar(); },
   filtro: s => { filtro = s; pintar(); recordar(); },
   rapido: n => { anadir(n); vaciarCampo(); },
 };
@@ -152,7 +142,7 @@ $('clear').onclick = () => {
 };
 $('undo').onclick = () => { $('toast').hidden = true; deshacer?.(); };
 $('es').innerHTML = [SIN_SECCION, ...SECS.slice(0, -1)].map(s => `<option>${s}</option>`).join('');
-$('ef').oninput = () => recordar();
+$('ef').oninput = () => { pasos(); recordar(); };
 $('ef').onsubmit = e => {
   e.preventDefault();
   const x = almacen.items.get(editando), name = $('en').value.trim();

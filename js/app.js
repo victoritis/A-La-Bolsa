@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const { normalizar, clave, seccion, coincide, alPeso, interpretar } = Catalogo;
+const { normalizar, clave, seccion, coincide, alPeso, decimal, interpretar } = Catalogo;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const SECS = Object.keys(SECCIONES);
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -9,34 +9,26 @@ const MAS = icono('M12 5v14M5 12h14'), OK = icono('M5 12.5l4.5 4.5L19 7.5'), LUP
 
 let filtro = 'Todos', deshacer = null, reloj;
 
-// Varios cambios seguidos se pintan una sola vez.
-let porPintar = false;
-const repintar = () => {
-  if (porPintar) return;
-  porPintar = true;
-  queueMicrotask(() => { porPintar = false; pintar(); reabrir(); });
-};
 const almacen = crearAlmacen({
-  alCambiar: repintar,
-  alFallar: () => avisar('No se ha podido guardar. Revisa la conexión.'),
+  alCambiar: () => { pintar(); reabrir(); },
+  // Si era algo para la cesta y ya no está en ella, vuelve a quedar preparado en «Añadir».
+  alFallar: (id, x) => {
+    const vuelve = x && enCesta(x) && !enCesta(almacen.items.get(id) || {});
+    if (vuelve) { porConfirmar.set(clave(x.name), limpio(x)); recordarBorrador(); }
+    avisar(vuelve ? 'No se ha podido guardar. Sigue en «Añadir», sin confirmar.' : 'No se ha podido guardar el cambio.');
+  },
   alEstado: t => { $('msg').textContent = t; $('msg').hidden = !t; },
 });
 const guardar = almacen.guardar;
 const porClave = () => new Map([...almacen.items].map(([id, x]) => [clave(x.name), [id, x]]));
-// «Otros» es de versiones anteriores: se vuelve a mirar en el diccionario.
-const secDe = x => x.sec === 'Otros' ? seccion(x.name) : SECCIONES[x.sec] ? x.sec : SIN_SECCION;
+const secDe = x => SECCIONES[x.sec] ? x.sec : SIN_SECCION;
 const enCesta = x => x.st === 'need' || x.st === 'cart';
 const cesta = () => [...almacen.items].filter(([, x]) => enCesta(x))
   .sort(([, a], [, b]) => SECS.indexOf(secDe(a)) - SECS.indexOf(secDe(b)) || String(a.name).localeCompare(String(b.name), 'es'));
 
 /* ---------- Cantidades: uds, litros y kilos, solo las que se indiquen ---------- */
 const numero = n => String(n).replace('.', ',');
-// Las versiones anteriores guardaban la cantidad en un texto: «2 kg».
-const medidas = x => x.qty ? interpretar(`${x.qty} de cosa`) || {} : x;
-const cuanto = x => {
-  const { uds, litros, kilos } = medidas(x);
-  return [uds && `${numero(uds)} ${uds === 1 ? 'ud.' : 'uds.'}`, litros && `${numero(litros)} L`, kilos && `${numero(kilos)} kg`].filter(Boolean).join(' · ') || x.qty || '';
-};
+const cuanto = ({ uds, litros, kilos }) => [uds && `${numero(uds)} ${uds === 1 ? 'ud.' : 'uds.'}`, litros && `${numero(litros)} L`, kilos && `${numero(kilos)} kg`].filter(Boolean).join(' · ');
 // Solo lo que se haya rellenado.
 const limpio = ({ name, sec, uds, litros, kilos }) => Object.fromEntries(Object.entries({ name, sec, uds, litros, kilos }).filter(([, v]) => v));
 
@@ -78,9 +70,14 @@ function pintarTarjetas(ul, l) {
 const visibles = l => l.filter(([, x]) => filtro === 'Todos' || secDe(x) === filtro);
 const marcado = ([, x]) => x.st === 'cart';
 
-function pintar() {
-  if (!almacen.listo) return;
-  const foco = Object.entries(document.activeElement?.dataset || {})[0];
+// Repinta sin que quien usa teclado pierda el sitio.
+const conFoco = pintar => {
+  const [k, v] = Object.entries(document.activeElement?.dataset || {})[0] || [];
+  pintar();
+  if (k && document.activeElement?.dataset[k] !== v) document.querySelector(`[data-${k}="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
+};
+const pintar = () => { if (almacen.listo) conFoco(pintarCesta); };
+function pintarCesta() {
   const l = cesta(), total = l.length, listos = l.filter(marcado).length;
   const presentes = SECS.filter(s => l.some(([, x]) => secDe(x) === s));
   if (!presentes.includes(filtro)) filtro = 'Todos';
@@ -98,22 +95,27 @@ function pintar() {
   pintarTarjetas($('list'), visibles(l));
   $('empty').hidden = total > 0;
   $('abrir').disabled = false;
+  // Lo que se dejó a medias en «Añadir» se ve en su botón.
+  const n = porConfirmar.size;
+  n ? $('abrir').dataset.n = n : delete $('abrir').dataset.n;
+  $('abrir').ariaLabel = n ? `Añadir a la cesta: ${n} sin confirmar` : null;
   $('barra').className = listos ? 'con' : '';
   $('comprados').hidden = !listos;
   $('comprados').lastElementChild.textContent = listos === 1 ? 'Marcar como comprado' : `Marcar ${listos} como comprados`;
   $('avance').innerHTML = `Llevas <b>${listos}</b> de ${total}`;
   $('relleno').style.width = `${total ? listos / total * 100 : 0}%`;
-  pintarAnadir();
-  if (foco) document.querySelector(`[data-${foco[0]}="${CSS.escape(foco[1])}"]`)?.focus({ preventScroll: true });
+  pintarOpciones();
 }
 
 // Salen de la cesta, tras confirmarlo.
 async function comprar() {
   const l = cesta().filter(marcado), n = l.length, x = l.map(([, x]) => x);
   const r = await preguntar(x, n === 1 ? '¿Marcar como comprado?' : `¿Marcar ${n} productos como comprados?`, `${nombres(x)} ${n === 1 ? 'saldrá' : 'saldrán'} de la cesta.`, 'Confirmar');
-  if (r !== 'si') return;
-  l.forEach(([id, x]) => guardar(id, fuera(x, 1)));
-  avisar(n === 1 ? '1 producto comprado' : `${n} productos comprados`, () => l.forEach(([id, x]) => guardar(id, x)));
+  // Mientras se pregunta, otro móvil puede haber cambiado algo: solo cuenta lo que siga seleccionado.
+  const comprados = l.map(([id]) => [id, almacen.items.get(id)]).filter(([, x]) => x?.st === 'cart');
+  if (r !== 'si' || !comprados.length) return;
+  comprados.forEach(([id, x]) => guardar(id, fuera(x, 1)));
+  avisar(comprados.length === 1 ? '1 producto comprado' : `${comprados.length} productos comprados`, () => comprados.forEach(([id, x]) => guardar(id, x)));
 }
 
 function avisar(texto, alDeshacer) {
@@ -148,7 +150,8 @@ function recordarBorrador() {
 }
 
 // Solo se sugiere lo que ya se ha añadido alguna vez: lo último o, al escribir, lo que coincida.
-function pintarAnadir() {
+const pintarAnadir = () => conFoco(pintarOpciones);
+function pintarOpciones() {
   if (!$('anadir').open) return;
   const texto = $('nuevo').value, p = interpretar(texto), mios = porClave();
   const opcion = x => {
@@ -195,7 +198,14 @@ function siguiente(conTeclado) {
   if (conTeclado) $('nuevo').focus();
   recordar();
 }
-function confirmar() {
+async function confirmar() {
+  // Lo escrito sin pulsar «Añadir» no se descarta sin más: se pregunta.
+  const escrito = interpretar($('nuevo').value), p = escrito && propuesta(escrito);
+  if (p && JSON.stringify(p) !== JSON.stringify(porConfirmar.get(clave(p.name)))) {
+    const r = await preguntar([p], `¿Añadir también «${p.name}»?`, 'Lo has escrito, pero no lo has añadido.', 'Añadir', 'No');
+    if (!r) return;
+    if (r === 'si') porConfirmar.set(clave(p.name), p);
+  }
   const mios = porClave(), n = porConfirmar.size;
   let t = Date.now();
   for (const [c, p] of porConfirmar) {
@@ -210,6 +220,8 @@ function confirmar() {
   scrollTo(0, 0);
   avisar(`${productos(n)} más en la cesta`);
 }
+// El móvil también puede cerrarlo por su cuenta, al volver atrás dos veces seguidas: no se pierde lo preparado.
+$('anadir').onclose = () => { if (!$('anadir').open) { $('nuevo').value = ''; pintar(); recordar(); } };
 function cerrarAnadir() {
   $('nuevo').value = '';
   $('anadir').close();
@@ -226,25 +238,27 @@ async function volver() {
 }
 
 /* ---------- Ficha: cantidad, nombre y sección de un producto ---------- */
-let ficha = null; // { modo: 'anadir' | 'editar', id, de: clave de partida, auto: la sección sigue al nombre }
+let ficha = null; // { modo: 'anadir' | 'editar', id, x: el producto al abrirla, de: su clave, auto: la sección sigue al nombre }
 const CAMPOS = ['fn', 'fs', 'fu', 'fm'];
-const leer = id => { const n = parseFloat($(id).value.replace(',', '.')); return n > 0 ? Math.round(n * 1000) / 1000 : undefined; };
+const leer = id => { const n = parseFloat(decimal($(id).value, id === 'fu')); return n > 0 ? Math.round(n * 1000) / 1000 : undefined; };
 const poner = (id, n) => { $(id).value = n > 0 ? numero(Math.round(n * 1000) / 1000) : ''; };
 // Botón de la izquierda: qué más se puede hacer con el producto.
 const extra = () => {
   const { modo, id, de } = ficha, [suyo, x] = id ? [id, almacen.items.get(id)] : porClave().get(de) || [];
-  if (modo === 'editar') return ['Quitar de la cesta', () => { guardar(id, fuera(x)); avisar(`Fuera de la cesta: ${x.name}`, () => guardar(id, x)); }];
+  if (modo === 'editar') return ['Quitar de la cesta', () => { if (x) { guardar(id, fuera(x)); avisar(`Fuera de la cesta: ${x.name}`, () => guardar(id, x)); } }];
   if (porConfirmar.has(de)) return ['Quitar', () => { porConfirmar.delete(de); recordarBorrador(); }];
   if (x?.st === 'out') return ['No sugerir más', () => { guardar(suyo, null); avisar(`Ya no se sugerirá: ${x.name}`, () => guardar(suyo, x)); }];
   return ['Cancelar', () => {}];
 };
 function abrirFicha(modo, x, id) {
   // El teclado solo sale si ya estaba abierto: quien va tocando sugerencias usa los botones.
-  ficha = { modo, id, de: clave(x.name), teclado: document.activeElement === $('nuevo') };
-  const { uds, litros, kilos } = medidas(x);
+  ficha = { modo, id, x, de: clave(x.name), teclado: document.activeElement === $('nuevo') };
+  const { uds, litros, kilos } = x;
   $('fn').value = x.name;
   $('fn').setCustomValidity('');
-  $('fs').value = x.sec ? secDe(x) : seccion(x.name);
+  // Lo que ya está en la cesta se renombra desde ella: aquí se haría otro producto.
+  $('fn').readOnly = modo === 'anadir' && enCesta(porClave().get(ficha.de)?.[1] || {});
+  $('fs').value = secDe(x);
   ficha.auto = $('fs').value === seccion(x.name);
   poner('fu', uds);
   poner('fm', litros || kilos);
@@ -264,31 +278,36 @@ function pintarFicha() {
   for (const b of document.querySelectorAll('#ficha [data-paso^="-"]')) b.disabled = !leer(b.dataset.campo);
   $('fm').ariaLabel = $('kilos').checked ? 'Kilos' : 'Litros';
 }
-// Desde «Añadir»: lo escrito o una sugerencia. Si ya está en la cesta, sale con lo que tenga.
-function elegir({ name, ...cantidad }) {
-  const c = clave(name), mio = porClave().get(c)?.[1];
-  const x = porConfirmar.get(c) || (mio && (mio.st === 'out' ? { name: mio.name, sec: secDe(mio) } : { ...medidas(mio), name: mio.name, sec: secDe(mio) })) || { name };
-  abrirFicha('anadir', { ...x, ...cantidad });
+// Desde «Añadir»: lo escrito o una sugerencia. Si ya está preparado o en la cesta, sale con lo que tenga; la cantidad escrita manda.
+function propuesta({ name, ...cantidad }) {
+  const c = clave(name), mio = porClave().get(c)?.[1] || { name }, sec = secDe(mio);
+  const x = porConfirmar.get(c) || { ...mio, sec: sec === SIN_SECCION ? seccion(mio.name) : sec }; // puede que ahora se reconozca
+  if (cantidad.litros || cantidad.kilos) cantidad = { litros: 0, kilos: 0, ...cantidad };
+  return limpio({ ...x, ...cantidad });
 }
+const elegir = escrito => abrirFicha('anadir', propuesta(escrito));
 $('ff').onsubmit = e => {
   e.preventDefault();
-  const name = $('fn').value.trim(), { modo, id, de, teclado } = ficha;
+  const name = $('fn').value.trim(), { modo, id, de, teclado } = ficha, c = clave(name), [otro, igual] = c !== de && porClave().get(c) || [];
   if (!name) return;
+  const preparado = modo === 'anadir' && c !== de && porConfirmar.get(c);
+  const repetido = preparado ? `${preparado.name} ya está añadido` : igual && enCesta(igual) ? `${igual.name} ya está en la cesta` : '';
+  if (repetido) {
+    $('fn').setCustomValidity(repetido);
+    return $('fn').reportValidity();
+  }
   const p = limpio({ name, sec: $('fs').value, uds: leer('fu'), [$('kilos').checked ? 'kilos' : 'litros']: leer('fm') });
   if (modo === 'anadir') {
     porConfirmar.delete(de);
-    porConfirmar.set(clave(name), p);
+    porConfirmar.set(c, p);
     recordarBorrador();
     $('ficha').close();
     return siguiente(teclado);
   }
-  const x = almacen.items.get(id), igual = [...almacen.items].find(([otro, y]) => otro !== id && clave(y.name) === clave(name));
-  if (igual && igual[1].st !== 'out') {
-    $('fn').setCustomValidity(`${igual[1].name} ya está en la cesta`);
-    return $('fn').reportValidity();
-  }
-  if (igual) guardar(igual[0], null);
-  if (x) guardar(id, { ...p, st: x.st, n: Math.max(x.n || 0, igual?.[1].n || 0), t: x.t || 0 });
+  // Si otro móvil lo ha borrado entretanto, vale lo que se ha editado aquí.
+  const x = almacen.items.get(id) || ficha.x, y = { ...p, st: x.st, n: Math.max(x.n || 0, igual?.n || 0), t: x.t || 0 };
+  if (igual) guardar(otro, null);
+  guardar(id, enCesta(y) ? y : fuera(y));
   $('ficha').close();
 };
 $('fs').innerHTML = [SIN_SECCION, ...SECS.slice(0, -1)].map(s => `<option>${s}</option>`).join('');
@@ -301,10 +320,19 @@ $('fq').onclick = () => { extra()[1](); $('ficha').close(); };
 $('ficha').onclose = () => { if ($('ficha').open) return; if (ficha?.modo === 'editar') soltarFoco(); ficha = null; pintarAnadir(); recordar(); };
 
 // Al cerrar, el foco vuelve al botón de partida. Con el dedo sobra; con teclado hace falta.
-let conDedo = false;
-addEventListener('pointerdown', () => { conDedo = true; }, true);
+let conDedo = false, apoyo = null;
+addEventListener('pointerdown', e => { conDedo = true; apoyo = e; }, true);
 addEventListener('keydown', () => { conDedo = false; }, true);
 function soltarFoco() { if (conDedo) document.activeElement?.blur(); }
+
+// La segunda de dos pulsaciones seguidas no debe caer en lo que aparece debajo al abrir o cerrar algo.
+let anterior = null;
+addEventListener('click', e => {
+  if (!e.detail || e.target.matches('input, select')) return; // con teclado no hay sitio que confundir; un campo no hace nada por sí solo
+  const pieza = e.target.closest('button, label, dialog'), a = anterior;
+  if (a?.pieza && e.timeStamp - a.t < 350 && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 24 && pieza !== a.pieza) { e.stopImmediatePropagation(); e.preventDefault(); }
+  else anterior = { pieza, x: e.clientX, y: e.clientY, t: e.timeStamp };
+}, true);
 
 /* ---------- Acciones ---------- */
 const ACCIONES = {
@@ -314,12 +342,14 @@ const ACCIONES = {
   paso: (n, { campo }) => { poner(campo, (leer(campo) || 0) + +n); pintarFicha(); recordar(); },
   filtro: s => { filtro = s; pintar(); recordar(); },
 };
+// Tocar el fondo cierra, pero no si se empezó dentro: por ejemplo, al seleccionar el nombre con el ratón.
+const enElFondo = e => {
+  if (!e?.target.matches('dialog')) return false;
+  const r = e.target.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+};
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-cerrar]') || e.target.matches('dialog')) {
-    const d = e.target.closest('dialog'), r = d.getBoundingClientRect();
-    if (e.target !== d || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
-    return;
-  }
+  if (e.target.closest('[data-cerrar]') || (enElFondo(e) && enElFondo(apoyo))) return e.target.closest('dialog').close();
   const b = e.target.closest('button');
   if (b) for (const [k, v] of Object.entries(b.dataset)) ACCIONES[k]?.(v, b.dataset);
 });
@@ -369,10 +399,11 @@ function reabrir() {
   pintar();
   if (p.anadir) abrirAnadir();
   if (!p.ficha || (p.ficha.id && !almacen.items.has(p.ficha.id))) return;
-  abrirFicha(p.ficha.modo, { name: p.ficha.v[0] }, p.ficha.id);
+  abrirFicha(p.ficha.modo, { ...almacen.items.get(p.ficha.id), name: p.ficha.v[0] }, p.ficha.id);
   ficha.de = p.ficha.de;
   CAMPOS.forEach((c, i) => { $(c).value = p.ficha.v[i]; });
   $(p.ficha.kilos ? 'kilos' : 'litros').checked = true;
+  ficha.auto = $('fs').value === seccion($('fn').value);
   $('fq').textContent = extra()[0];
   pintarFicha();
 }

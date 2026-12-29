@@ -70,6 +70,8 @@ h1 { grid-column: span 2 }
 #barra button[id] { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 12px; font-size: 16px; white-space: nowrap; pointer-events: auto; opacity: 1 }
 #barra svg { flex: none; width: 19px; stroke-width: 2.2 }
 #abrir, #comprados { flex: 1 }
+#abrir[data-n]::after { content: attr(data-n) }
+#abrir::after, #confirmar::after { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; background: #fff; color: #2f5c40; font-size: 14px }
 .resumen { display: none }
 .progreso { height: 8px; border-radius: 4px; background: var(--linea); margin-top: 9px; overflow: hidden }
 .progreso i { display: block; height: 100%; width: 0; border-radius: 4px; background: light-dark(#8fc3a0, #6fae86); transition: width .35s }
@@ -150,7 +152,7 @@ li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; container-type
   .escribiendo #contador p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .escribiendo:has(#contador:not([hidden])) .cabecera { padding-inline-end: calc(max(16px, 50% - 360px) + 145px) }
   .escribiendo #confirmar { position: absolute; top: 7px; right: max(16px, 50% - 360px); min-height: 42px; padding: 0 9px 0 14px }
-  .escribiendo #confirmar::after { content: attr(data-n); display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-inline-start: 8px; padding: 0 5px; border-radius: 12px; background: #fff; color: #2f5c40; font-size: 14px }
+  .escribiendo #confirmar::after { content: attr(data-n); margin-inline-start: 8px }
   .escribiendo #opciones { padding-bottom: 45vh }
   /* Un solo botón verde a la vez: mientras se escribe, «Añadir» */
   .escribiendo:has(#poner:enabled) #confirmar { background: var(--menta); color: var(--verde); box-shadow: none }
@@ -162,7 +164,7 @@ li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; container-type
 #fd { grid-row: span 2 }
 #fd .dibujo { border-radius: 11px }
 #fn { grid-area: 1 / 2; min-height: 36px; margin-inline-start: -7px; padding: 0 6px; border-color: transparent; border-radius: 7px; font-size: 18px; font-weight: 650; letter-spacing: -.015em; background: none; text-overflow: ellipsis }
-@media (hover: hover) { #fn:hover { border-color: var(--linea) } }
+@media (hover: hover) { #fn:hover:not(:read-only) { border-color: var(--linea) } }
 .etiqueta { grid-area: 2 / 2; justify-self: start; position: relative; display: inline-flex; align-items: center; gap: 2px; max-width: 100%; border-radius: 14px; padding: 3px 6px 3px 11px; font-size: 13px; font-weight: 550; white-space: nowrap; background: color-mix(in srgb, var(--c) 17%, var(--papel)); color: color-mix(in srgb, var(--c) 55%, var(--tinta)) }
 .etiqueta svg { width: 16px }
 .etiqueta select { position: absolute; inset: -6px 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer }
@@ -205,6 +207,6 @@ li.tarjeta { grid-template-columns: 1fr 32px; gap: 0; padding: 0; container-type
   #abrir, #comprados { flex: none }
   #toast { inset: auto 24px 24px auto; min-width: 320px }
 }
-@media (max-width: 939px) { .con #abrir { flex: 0 0 50px; padding: 0 } .con #abrir span { position: absolute; clip-path: inset(50%) } }
+@media (max-width: 939px) { .con #abrir { position: relative; flex: 0 0 50px; padding: 0 } .con #abrir::after { position: absolute; inset: -7px -7px auto auto; border: 1px solid var(--borde) } .con #abrir span { position: absolute; clip-path: inset(50%) } }
 @media (max-width: 350px) { #comprados svg { display: none } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
